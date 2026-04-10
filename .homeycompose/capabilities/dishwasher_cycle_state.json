@@ -1,0 +1,25 @@
+{
+  "type": "enum",
+  "title": {
+    "en": "State"
+  },
+  "values": [
+    { "id": "off", "title": { "en": "Off" } },
+    { "id": "standby", "title": { "en": "Standby" } },
+    { "id": "delay", "title": { "en": "Delay start" } },
+    { "id": "sensing", "title": { "en": "Sensing" } },
+    { "id": "prewash", "title": { "en": "Prewash" } },
+    { "id": "main_wash", "title": { "en": "Washing" } },
+    { "id": "rinsing", "title": { "en": "Rinsing" } },
+    { "id": "drying", "title": { "en": "Drying" } },
+    { "id": "sanitizing", "title": { "en": "Sanitizing" } },
+    { "id": "paused", "title": { "en": "Paused" } },
+    { "id": "complete", "title": { "en": "Complete" } },
+    { "id": "control_locked", "title": { "en": "Locked" } }
+  ],
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor",
+  "icon": "/assets/state.svg",
+  "insights": false
+}

@@ -1,0 +1,27 @@
+{
+  "name": "com.tberry.gedishwasher",
+  "version": "0.1.0",
+  "description": "Homey Pro app for GE dishwashers via the SmartHQ cloud API.",
+  "main": "app.js",
+  "private": true,
+  "scripts": {
+    "build": "tsgo",
+    "build:watch": "tsgo --watch",
+    "homey": "bunx homey app run"
+  },
+  "dependencies": {
+    "axios": "1.15.0",
+    "axios-cookiejar-support": "^5.0.0",
+    "cheerio": "^1.0.0",
+    "openid-client": "^5.7.0",
+    "tough-cookie": "^4.1.0",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/homey": "npm:homey-apps-sdk-v3-types@^0.3.6",
+    "@types/node": "^18.19.0",
+    "@types/tough-cookie": "^4.0.5",
+    "@types/ws": "^8.5.10",
+    "@typescript/native-preview": "latest"
+  }
+}

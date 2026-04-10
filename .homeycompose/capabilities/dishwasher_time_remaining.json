@@ -1,0 +1,15 @@
+{
+  "type": "number",
+  "title": {
+    "en": "Time remaining"
+  },
+  "units": {
+    "en": "min"
+  },
+  "decimals": 0,
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor",
+  "icon": "/assets/clock.svg",
+  "insights": true
+}

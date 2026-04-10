@@ -1,0 +1,60 @@
+{
+  "name": {
+    "en": "Dishwasher"
+  },
+  "class": "other",
+  "capabilities": [
+    "dishwasher_cycle_state",
+    "dishwasher_cycle_name",
+    "dishwasher_time_remaining",
+    "onoff",
+    "alarm_contact",
+    "alarm_generic"
+  ],
+  "capabilitiesOptions": {
+    "onoff": {
+      "setable": false,
+      "title": { "en": "Running" }
+    },
+    "alarm_contact": {
+      "title": { "en": "Door open" }
+    },
+    "alarm_generic": {
+      "title": { "en": "Error" }
+    }
+  },
+  "platforms": ["local"],
+  "connectivity": ["cloud"],
+  "images": {
+    "small": "/drivers/dishwasher/assets/images/small.png",
+    "large": "/drivers/dishwasher/assets/images/large.png",
+    "xlarge": "/drivers/dishwasher/assets/images/xlarge.png"
+  },
+  "pair": [
+    {
+      "id": "login",
+      "template": "login_credentials",
+      "options": {
+        "logo": "smarthq.png",
+        "usernameLabel": "SmartHQ email",
+        "usernamePlaceholder": "you@example.com",
+        "passwordLabel": "SmartHQ password",
+        "passwordPlaceholder": "Password"
+      },
+      "navigation": {
+        "next": "list_devices"
+      }
+    },
+    {
+      "id": "list_devices",
+      "template": "list_devices",
+      "navigation": {
+        "next": "add_devices"
+      }
+    },
+    {
+      "id": "add_devices",
+      "template": "add_devices"
+    }
+  ]
+}

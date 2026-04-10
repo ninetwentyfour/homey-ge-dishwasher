@@ -1,0 +1,16 @@
+{
+  "id": "dishwasher_cycle_finished",
+  "title": {
+    "en": "Dishwasher cycle finished"
+  },
+  "hint": {
+    "en": "Fires when the cycle transitions from running to complete."
+  },
+  "args": [
+    {
+      "type": "device",
+      "name": "device",
+      "filter": "driver_id=dishwasher"
+    }
+  ]
+}

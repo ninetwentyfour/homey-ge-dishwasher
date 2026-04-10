@@ -1,0 +1,14 @@
+{
+  "settings": {
+    "title": "GE Dishwasher (SmartHQ)",
+    "loggedInAs": "Logged in as",
+    "notLoggedIn": "Not logged in",
+    "signOut": "Sign out",
+    "signedOut": "Signed out and disconnected."
+  },
+  "errors": {
+    "loginFailed": "Login failed. Check your SmartHQ email and password.",
+    "mfaRequired": "MFA enrollment required. Please open the SmartHQ mobile app and clear any pending prompts, then try again.",
+    "noDishwashers": "No dishwashers found on this SmartHQ account."
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "id": "com.tberry.gedishwasher",
+  "version": "0.1.0",
+  "compatibility": ">=5.0.0",
+  "sdk": 3,
+  "platforms": ["local"],
+  "name": {
+    "en": "GE Dishwasher (SmartHQ)"
+  },
+  "description": {
+    "en": "Monitor a GE dishwasher via the SmartHQ cloud API."
+  },
+  "category": ["appliances"],
+  "permissions": [],
+  "images": {
+    "small": "/assets/images/small.png",
+    "large": "/assets/images/large.png",
+    "xlarge": "/assets/images/xlarge.png"
+  },
+  "author": {
+    "name": "Travis Berry"
+  },
+  "brandColor": "#0070C0",
+  "api": {
+    "signOut": {
+      "method": "POST",
+      "path": "/signout"
+    }
+  }
+}

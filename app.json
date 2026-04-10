@@ -1,0 +1,241 @@
+{
+  "_comment": "This file is generated. Please edit .homeycompose/app.json instead.",
+  "id": "com.tberry.gedishwasher",
+  "version": "0.1.0",
+  "compatibility": ">=5.0.0",
+  "sdk": 3,
+  "platforms": [
+    "local"
+  ],
+  "name": {
+    "en": "GE Dishwasher (SmartHQ)"
+  },
+  "description": {
+    "en": "Monitor a GE dishwasher via the SmartHQ cloud API."
+  },
+  "category": [
+    "appliances"
+  ],
+  "permissions": [],
+  "images": {
+    "small": "/assets/images/small.png",
+    "large": "/assets/images/large.png",
+    "xlarge": "/assets/images/xlarge.png"
+  },
+  "author": {
+    "name": "Travis Berry"
+  },
+  "brandColor": "#0070C0",
+  "api": {
+    "signOut": {
+      "method": "POST",
+      "path": "/signout"
+    }
+  },
+  "flow": {
+    "triggers": [
+      {
+        "id": "dishwasher_cycle_finished",
+        "title": {
+          "en": "Dishwasher cycle finished"
+        },
+        "hint": {
+          "en": "Fires when the cycle transitions from running to complete."
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=dishwasher"
+          }
+        ]
+      }
+    ]
+  },
+  "drivers": [
+    {
+      "name": {
+        "en": "Dishwasher"
+      },
+      "class": "other",
+      "capabilities": [
+        "dishwasher_cycle_state",
+        "dishwasher_cycle_name",
+        "dishwasher_time_remaining",
+        "onoff",
+        "alarm_contact",
+        "alarm_generic"
+      ],
+      "capabilitiesOptions": {
+        "onoff": {
+          "setable": false,
+          "title": {
+            "en": "Running"
+          }
+        },
+        "alarm_contact": {
+          "title": {
+            "en": "Door open"
+          }
+        },
+        "alarm_generic": {
+          "title": {
+            "en": "Error"
+          }
+        }
+      },
+      "platforms": [
+        "local"
+      ],
+      "connectivity": [
+        "cloud"
+      ],
+      "images": {
+        "small": "/drivers/dishwasher/assets/images/small.png",
+        "large": "/drivers/dishwasher/assets/images/large.png",
+        "xlarge": "/drivers/dishwasher/assets/images/xlarge.png"
+      },
+      "pair": [
+        {
+          "id": "login",
+          "template": "login_credentials",
+          "options": {
+            "logo": "smarthq.png",
+            "usernameLabel": "SmartHQ email",
+            "usernamePlaceholder": "you@example.com",
+            "passwordLabel": "SmartHQ password",
+            "passwordPlaceholder": "Password"
+          },
+          "navigation": {
+            "next": "list_devices"
+          }
+        },
+        {
+          "id": "list_devices",
+          "template": "list_devices",
+          "navigation": {
+            "next": "add_devices"
+          }
+        },
+        {
+          "id": "add_devices",
+          "template": "add_devices"
+        }
+      ],
+      "id": "dishwasher"
+    }
+  ],
+  "capabilities": {
+    "dishwasher_cycle_name": {
+      "type": "string",
+      "title": {
+        "en": "Cycle"
+      },
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor",
+      "icon": "/assets/cycle.svg",
+      "insights": false
+    },
+    "dishwasher_cycle_state": {
+      "type": "enum",
+      "title": {
+        "en": "State"
+      },
+      "values": [
+        {
+          "id": "off",
+          "title": {
+            "en": "Off"
+          }
+        },
+        {
+          "id": "standby",
+          "title": {
+            "en": "Standby"
+          }
+        },
+        {
+          "id": "delay",
+          "title": {
+            "en": "Delay start"
+          }
+        },
+        {
+          "id": "sensing",
+          "title": {
+            "en": "Sensing"
+          }
+        },
+        {
+          "id": "prewash",
+          "title": {
+            "en": "Prewash"
+          }
+        },
+        {
+          "id": "main_wash",
+          "title": {
+            "en": "Washing"
+          }
+        },
+        {
+          "id": "rinsing",
+          "title": {
+            "en": "Rinsing"
+          }
+        },
+        {
+          "id": "drying",
+          "title": {
+            "en": "Drying"
+          }
+        },
+        {
+          "id": "sanitizing",
+          "title": {
+            "en": "Sanitizing"
+          }
+        },
+        {
+          "id": "paused",
+          "title": {
+            "en": "Paused"
+          }
+        },
+        {
+          "id": "complete",
+          "title": {
+            "en": "Complete"
+          }
+        },
+        {
+          "id": "control_locked",
+          "title": {
+            "en": "Locked"
+          }
+        }
+      ],
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor",
+      "icon": "/assets/state.svg",
+      "insights": false
+    },
+    "dishwasher_time_remaining": {
+      "type": "number",
+      "title": {
+        "en": "Time remaining"
+      },
+      "units": {
+        "en": "min"
+      },
+      "decimals": 0,
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor",
+      "icon": "/assets/clock.svg",
+      "insights": true
+    }
+  }
+}
