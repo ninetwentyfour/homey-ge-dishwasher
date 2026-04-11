@@ -5,4 +5,9 @@ module.exports = {
         await homey.app.signOut();
         return { ok: true };
     },
+    async simulateCycle({ homey }) {
+        const app = homey.app;
+        app.simulateCycle();
+        return { ok: true, message: 'Simulated 10-minute Normal cycle started. Watch logs.' };
+    },
 };

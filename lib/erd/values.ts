@@ -127,3 +127,44 @@ export enum DoorStatus {
   Closed = 0x01,
   NotAvailable = 0xff,
 }
+
+// Energy estimation: PDT755SYV1FS is rated 240 kWh/year.
+// ENERGY STAR standard: 215 cycles/year → 1.116 kWh per Normal cycle.
+// Scale by cycle type factor.
+export const BASE_KWH_PER_CYCLE = 240 / 215; // ~1.116
+
+// Cycle selection (ERD 0x321b) → energy multiplier relative to Normal
+const CYCLE_ENERGY_FACTOR: Record<number, number> = {
+  0x00: 1.0,   // Auto
+  0x01: 1.25,  // Intense / Heavy
+  0x02: 1.0,   // Normal
+  0x03: 0.7,   // Delicate
+  0x04: 0.45,  // 30 min Quick
+  0x05: 0.8,   // Eco
+  0x06: 0.25,  // Rinse only
+};
+
+export function cycleSelectionEnergyFactor(selection: number): number {
+  return CYCLE_ENERGY_FACTOR[selection] ?? 1.0;
+}
+
+// Estimated instantaneous power (watts) by UI state.
+// Based on typical GE Profile dishwasher power draw per phase.
+const PHASE_WATTS: Record<DishwasherUiState, number> = {
+  off: 0,
+  standby: 2,
+  delay: 2,
+  sensing: 300,
+  prewash: 300,
+  main_wash: 1800,
+  rinsing: 200,
+  drying: 600,
+  sanitizing: 1800,
+  paused: 5,
+  complete: 2,
+  control_locked: 2,
+};
+
+export function estimatedWatts(state: DishwasherUiState): number {
+  return PHASE_WATTS[state] ?? 0;
+}

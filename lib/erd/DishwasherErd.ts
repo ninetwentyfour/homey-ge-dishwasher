@@ -14,6 +14,7 @@ export const DishwasherErd = {
   RemoteStartEnable: '0x3087',
   IsClean: '0xd003',
   TimeRemaining: '0xd004',
+  CycleSelection: '0x321b',
 } as const;
 
 export type DishwasherErdKey = keyof typeof DishwasherErd;

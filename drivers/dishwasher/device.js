@@ -4,6 +4,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 const homey_1 = __importDefault(require("homey"));
+const devflags_1 = require("../../lib/devflags");
 const DishwasherErd_1 = require("../../lib/erd/DishwasherErd");
 const parsers_1 = require("../../lib/erd/parsers");
 const values_1 = require("../../lib/erd/values");
@@ -15,16 +16,34 @@ const RUNNING_STATES = new Set([
     'drying',
     'sanitizing',
 ]);
+const STORE_KEY_CUMULATIVE_KWH = 'cumulativeKwh';
 class DishwasherDevice extends homey_1.default.Device {
     constructor() {
         super(...arguments);
         this.lastCycleState = null;
         this.lastOperatingMode = null;
         this.lastCyclePhase = 'na';
+        // Energy estimation state
+        this.cycleSelection = 0x02; // default: Normal
+        this.cycleTotalMinutes = null; // initial time_remaining when cycle starts
+        this.cycleStartKwh = 0; // cumulative kWh at cycle start
+        this.cycleRunning = false;
     }
     async onInit() {
         const id = this.getData().id;
         this.log(`DishwasherDevice init: ${id}`);
+        // Add capabilities introduced after initial pairing
+        for (const cap of ['meter_power', 'measure_power']) {
+            if (!this.hasCapability(cap)) {
+                await this.addCapability(cap);
+                this.log(`Added missing capability: ${cap}`);
+            }
+        }
+        // Restore cumulative energy from store
+        const stored = this.getStoreValue(STORE_KEY_CUMULATIVE_KWH);
+        if (stored !== null && stored > 0) {
+            await this.setCapabilityIfChanged('meter_power', stored);
+        }
         const app = this.homey.app;
         if (!app.hasCredentials()) {
             this.setUnavailable('SmartHQ account is not signed in. Re-pair this device.').catch(() => undefined);
@@ -43,37 +62,24 @@ class DishwasherDevice extends homey_1.default.Device {
         this.erdListener = (event) => {
             if (event.applianceId !== id)
                 return;
+            if (devflags_1.LOG_WS_EVENTS)
+                this.log(`[ws] ERD ${event.erd} = ${event.value}`);
             this.handleErd(event).catch((err) => this.error('handleErd failed:', err));
         };
         client.on('erd', this.erdListener);
-        // Seed initial values
+        // Seed initial values via bulk ERD listing
         try {
             await this.seedFromRest(client, id);
             this.setAvailable().catch(() => undefined);
         }
         catch (err) {
             this.error('Initial REST seed failed:', err);
-            // Don't mark unavailable — WS may still deliver state shortly
         }
     }
     async seedFromRest(client, applianceId) {
-        const codes = [
-            DishwasherErd_1.DishwasherErd.OperatingMode,
-            DishwasherErd_1.DishwasherErd.CycleState,
-            DishwasherErd_1.DishwasherErd.CycleName,
-            DishwasherErd_1.DishwasherErd.DoorStatus,
-            DishwasherErd_1.DishwasherErd.TimeRemaining,
-            DishwasherErd_1.DishwasherErd.Error,
-        ];
-        for (const erd of codes) {
-            try {
-                const value = await client.getErd(applianceId, erd);
-                await this.handleErd({ applianceId, erd: erd.toLowerCase(), value });
-            }
-            catch (err) {
-                // Some ERDs are not exposed on every model — keep going.
-                this.log(`seed: ERD ${erd} unavailable: ${err.message}`);
-            }
+        const allErds = await client.listAllErds(applianceId);
+        for (const { erd, value } of allErds) {
+            await this.handleErd({ applianceId, erd, value });
         }
     }
     async handleErd(event) {
@@ -103,6 +109,13 @@ class DishwasherDevice extends homey_1.default.Device {
                 case DishwasherErd_1.DishwasherErd.TimeRemaining: {
                     const minutes = (0, parsers_1.parseTimeRemainingMinutes)(event.value);
                     await this.setCapabilityIfChanged('dishwasher_time_remaining', minutes ?? 0);
+                    if (minutes !== null) {
+                        await this.updateEnergyEstimate(minutes);
+                    }
+                    break;
+                }
+                case DishwasherErd_1.DishwasherErd.CycleSelection: {
+                    this.cycleSelection = (0, parsers_1.parseUint8)(event.value);
                     break;
                 }
                 case DishwasherErd_1.DishwasherErd.Error: {
@@ -114,7 +127,6 @@ class DishwasherDevice extends homey_1.default.Device {
                     break;
                 }
                 default:
-                    // Unknown ERD — ignore quietly
                     break;
             }
         }
@@ -122,6 +134,54 @@ class DishwasherDevice extends homey_1.default.Device {
             this.log(`Failed to parse ERD ${erd} (raw=${event.value}): ${err.message}`);
         }
     }
+    // ─── Energy estimation ───────────────────────────────────────────────────
+    async updateEnergyEstimate(currentMinutesRemaining) {
+        const isRunning = this.cycleRunning;
+        if (!isRunning)
+            return;
+        if (this.cycleTotalMinutes === null || this.cycleTotalMinutes <= 0)
+            return;
+        const elapsed = this.cycleTotalMinutes - currentMinutesRemaining;
+        if (elapsed < 0)
+            return;
+        const progress = Math.min(elapsed / this.cycleTotalMinutes, 1);
+        const factor = (0, values_1.cycleSelectionEnergyFactor)(this.cycleSelection);
+        const cycleEstimate = values_1.BASE_KWH_PER_CYCLE * factor * progress;
+        const totalKwh = Math.round((this.cycleStartKwh + cycleEstimate) * 1000) / 1000;
+        await this.setCapabilityIfChanged('meter_power', totalKwh);
+    }
+    async onCycleStarted() {
+        this.cycleRunning = true;
+        this.cycleStartKwh = this.getCumulativeKwh();
+        // Capture the initial time_remaining as the total cycle duration
+        const currentRemaining = this.getCapabilityValue('dishwasher_time_remaining');
+        this.cycleTotalMinutes = currentRemaining && currentRemaining > 0 ? currentRemaining : null;
+        this.log(`Cycle started: selection=0x${this.cycleSelection.toString(16)}, totalMin=${this.cycleTotalMinutes}, baseKwh=${this.cycleStartKwh.toFixed(3)}`);
+    }
+    async onCycleStopped(completed) {
+        if (!this.cycleRunning)
+            return;
+        this.cycleRunning = false;
+        if (completed) {
+            // Add the full cycle's estimated kWh
+            const factor = (0, values_1.cycleSelectionEnergyFactor)(this.cycleSelection);
+            const cycleKwh = values_1.BASE_KWH_PER_CYCLE * factor;
+            const totalKwh = Math.round((this.cycleStartKwh + cycleKwh) * 1000) / 1000;
+            this.log(`Cycle complete: +${cycleKwh.toFixed(3)} kWh, total=${totalKwh.toFixed(3)} kWh`);
+            await this.setCapabilityIfChanged('meter_power', totalKwh);
+            await this.setStoreValue(STORE_KEY_CUMULATIVE_KWH, totalKwh);
+        }
+        else {
+            // Cycle was cancelled/paused — keep whatever partial estimate we had
+            const current = this.getCapabilityValue('meter_power') ?? this.cycleStartKwh;
+            await this.setStoreValue(STORE_KEY_CUMULATIVE_KWH, current);
+        }
+        this.cycleTotalMinutes = null;
+    }
+    getCumulativeKwh() {
+        return this.getStoreValue(STORE_KEY_CUMULATIVE_KWH) ?? 0;
+    }
+    // ─── UI state ────────────────────────────────────────────────────────────
     async recomputeUiState() {
         let next = 'standby';
         if (this.lastOperatingMode !== null) {
@@ -130,7 +190,6 @@ class DishwasherDevice extends homey_1.default.Device {
                 next = fromMode;
             }
             else if (this.lastOperatingMode === values_1.OperatingMode.CycleActive) {
-                // Use the cycle phase if available
                 next = this.cyclePhaseToUiState(this.lastCyclePhase);
             }
         }
@@ -141,30 +200,32 @@ class DishwasherDevice extends homey_1.default.Device {
         this.lastCycleState = next;
         await this.setCapabilityIfChanged('dishwasher_cycle_state', next);
         await this.setCapabilityIfChanged('onoff', RUNNING_STATES.has(next));
-        // Detect running -> complete transition for the Flow trigger
-        if (previous && RUNNING_STATES.has(previous) && next === 'complete') {
-            const driver = this.driver;
-            driver.triggerCycleFinished(this);
+        await this.setCapabilityIfChanged('measure_power', (0, values_1.estimatedWatts)(next));
+        // Track cycle start/stop for energy estimation
+        const wasRunning = previous !== null && RUNNING_STATES.has(previous);
+        const isRunning = RUNNING_STATES.has(next);
+        if (!wasRunning && isRunning) {
+            await this.onCycleStarted();
+        }
+        else if (wasRunning && !isRunning) {
+            await this.onCycleStopped(next === 'complete');
+            // Fire the flow trigger on complete
+            if (next === 'complete') {
+                const driver = this.driver;
+                driver.triggerCycleFinished(this);
+            }
         }
     }
     cyclePhaseToUiState(phase) {
         switch (phase) {
-            case 'sensing':
-                return 'sensing';
-            case 'prewash':
-                return 'prewash';
-            case 'main_wash':
-                return 'main_wash';
-            case 'rinsing':
-                return 'rinsing';
-            case 'drying':
-                return 'drying';
-            case 'sanitizing':
-                return 'sanitizing';
-            case 'paused':
-                return 'paused';
-            default:
-                return 'standby';
+            case 'sensing': return 'sensing';
+            case 'prewash': return 'prewash';
+            case 'main_wash': return 'main_wash';
+            case 'rinsing': return 'rinsing';
+            case 'drying': return 'drying';
+            case 'sanitizing': return 'sanitizing';
+            case 'paused': return 'paused';
+            default: return 'standby';
         }
     }
     async setCapabilityIfChanged(capability, value) {
@@ -202,7 +263,6 @@ function decodeAsciiValue(hex) {
     const cleaned = hex.replace(/^0x/i, '');
     if (cleaned.length === 0)
         return '';
-    // If it doesn't look like hex bytes, return as-is.
     if (!/^[0-9a-f]+$/i.test(cleaned) || cleaned.length % 2 !== 0)
         return hex;
     let out = '';
@@ -211,7 +271,7 @@ function decodeAsciiValue(hex) {
         if (byte === 0)
             break;
         if (byte < 0x20 || byte > 0x7e)
-            return hex; // not printable ASCII
+            return hex;
         out += String.fromCharCode(byte);
     }
     return out.trim();

@@ -9,7 +9,9 @@
     "dishwasher_time_remaining",
     "onoff",
     "alarm_contact",
-    "alarm_generic"
+    "alarm_generic",
+    "measure_power",
+    "meter_power"
   ],
   "capabilitiesOptions": {
     "onoff": {
@@ -21,7 +23,14 @@
     },
     "alarm_generic": {
       "title": { "en": "Error" }
+    },
+    "meter_power": {
+      "title": { "en": "Energy used" },
+      "decimals": 3
     }
+  },
+  "energy": {
+    "meterPowerImportedCapability": "meter_power"
   },
   "platforms": ["local"],
   "connectivity": ["cloud"],

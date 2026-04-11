@@ -172,6 +172,16 @@ export class SmartHQClient extends EventEmitter {
     return String(res.data?.value ?? '');
   }
 
+  async listAllErds(applianceId: string): Promise<Array<{ erd: string; value: string }>> {
+    await this.ensureAuthenticated();
+    const res = await this.http.get(`/appliance/${applianceId}/erd`);
+    const items = res.data?.items ?? [];
+    return items.map((item: Record<string, unknown>) => ({
+      erd: String(item.erd ?? '').toLowerCase(),
+      value: String(item.value ?? ''),
+    }));
+  }
+
   // ─── WebSocket ─────────────────────────────────────────────────────────────
 
   async connectWebSocket(): Promise<void> {

@@ -30,6 +30,10 @@
     "signOut": {
       "method": "POST",
       "path": "/signout"
+    },
+    "simulateCycle": {
+      "method": "POST",
+      "path": "/simulate-cycle"
     }
   },
   "flow": {
@@ -64,7 +68,9 @@
         "dishwasher_time_remaining",
         "onoff",
         "alarm_contact",
-        "alarm_generic"
+        "alarm_generic",
+        "measure_power",
+        "meter_power"
       ],
       "capabilitiesOptions": {
         "onoff": {
@@ -82,7 +88,16 @@
           "title": {
             "en": "Error"
           }
+        },
+        "meter_power": {
+          "title": {
+            "en": "Energy used"
+          },
+          "decimals": 3
         }
+      },
+      "energy": {
+        "meterPowerImportedCapability": "meter_power"
       },
       "platforms": [
         "local"

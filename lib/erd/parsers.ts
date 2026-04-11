@@ -41,3 +41,19 @@ export function parseErrorState(hex: string): DishwasherErrorState {
     raw: hex,
   };
 }
+
+// Energy usage ERD (0x7010) — byte format TBD. We attempt common encodings:
+// - uint32 big-endian Wh (watt-hours) → convert to kWh
+// - uint16 big-endian Wh
+// Returns kWh or null if unparseable.
+export function parseEnergyUsageKwh(hex: string): number | null {
+  const cleaned = hex.replace(/^0x/i, '').trim();
+  if (cleaned.length === 0 || !/^[0-9a-f]+$/i.test(cleaned)) return null;
+
+  // Parse as big-endian unsigned integer regardless of byte length
+  const value = parseInt(cleaned, 16);
+  if (Number.isNaN(value) || value === 0) return null;
+
+  // GE typically reports in Wh — convert to kWh
+  return value / 1000;
+}

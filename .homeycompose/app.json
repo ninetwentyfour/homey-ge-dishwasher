@@ -25,6 +25,10 @@
     "signOut": {
       "method": "POST",
       "path": "/signout"
+    },
+    "simulateCycle": {
+      "method": "POST",
+      "path": "/simulate-cycle"
     }
   }
 }

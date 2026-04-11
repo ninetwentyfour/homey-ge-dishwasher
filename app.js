@@ -5,6 +5,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 const homey_1 = __importDefault(require("homey"));
 const SmartHQClient_1 = require("./lib/SmartHQClient");
+const devflags_1 = require("./lib/devflags");
 const SETTINGS_KEY_USERNAME = 'smarthq.username';
 const SETTINGS_KEY_PASSWORD = 'smarthq.password';
 const SETTINGS_KEY_TOKENS = 'smarthq.tokens';
@@ -29,6 +30,17 @@ class GeDishwasherApp extends homey_1.default.App {
         }
         else {
             this.log('SmartHQ credentials not configured — pair a device to sign in');
+        }
+        if (devflags_1.SIMULATE_CYCLE) {
+            this.log('DEV: --simulate flag set, starting simulated cycle in 30s');
+            setTimeout(() => {
+                try {
+                    this.simulateCycle();
+                }
+                catch (err) {
+                    this.error('simulateCycle failed:', err);
+                }
+            }, 30000);
         }
     }
     /**
@@ -94,6 +106,60 @@ class GeDishwasherApp extends homey_1.default.App {
         const client = this.getSmartHQClient();
         const all = await client.listAppliances();
         return all.filter((a) => a.type === 'Dishwasher');
+    }
+    /**
+     * DEV ONLY: Simulate a 10-minute Normal cycle by emitting fake ERD events
+     * through the client. Lets you verify energy estimation without running
+     * the actual dishwasher.
+     */
+    simulateCycle() {
+        const client = this.getSmartHQClient();
+        // Use the real appliance ID from the first paired device
+        const devices = this.homey.drivers.getDriver('dishwasher').getDevices();
+        if (devices.length === 0) {
+            this.error('simulateCycle: no paired dishwasher devices');
+            return;
+        }
+        const applianceId = devices[0].getData().id;
+        const totalMinutes = 10;
+        const intervalSec = 30; // update every 30 seconds
+        const steps = (totalMinutes * 60) / intervalSec;
+        this.log(`=== SIMULATING ${totalMinutes}-min Normal cycle for ${applianceId} ===`);
+        // Cycle selection = Normal (0x02)
+        client.emit('erd', { applianceId, erd: '0x321b', value: '02' });
+        // Time remaining = totalMinutes
+        const totalHex = totalMinutes.toString(16).padStart(4, '0');
+        client.emit('erd', { applianceId, erd: '0xd004', value: totalHex });
+        // Operating mode = CycleActive (0x05)
+        client.emit('erd', { applianceId, erd: '0x3001', value: '05' });
+        // Cycle state = MainWash (0x03)
+        client.emit('erd', { applianceId, erd: '0x300e', value: '03' });
+        // Cycle name
+        client.emit('erd', { applianceId, erd: '0x301c', value: Buffer.from('Simulated ').toString('hex') });
+        let step = 0;
+        const timer = setInterval(() => {
+            step++;
+            const remaining = Math.max(totalMinutes - (step * intervalSec) / 60, 0);
+            const remainingInt = Math.round(remaining);
+            const hex = remainingInt.toString(16).padStart(4, '0');
+            // Vary cycle phase for realism
+            let phaseHex = '03'; // main_wash
+            if (remaining < totalMinutes * 0.3)
+                phaseHex = '04'; // drying
+            else if (remaining < totalMinutes * 0.5)
+                phaseHex = '09'; // rinsing
+            client.emit('erd', { applianceId, erd: '0xd004', value: hex });
+            client.emit('erd', { applianceId, erd: '0x300e', value: phaseHex });
+            this.log(`[sim] step ${step}/${steps}: remaining=${remainingInt}min phase=0x${phaseHex}`);
+            if (step >= steps) {
+                clearInterval(timer);
+                // End of cycle
+                client.emit('erd', { applianceId, erd: '0xd004', value: '0000' });
+                client.emit('erd', { applianceId, erd: '0x300e', value: '1a' }); // CycleInactive
+                client.emit('erd', { applianceId, erd: '0x3001', value: '06' }); // EndOfCycle
+                this.log('=== SIMULATION COMPLETE ===');
+            }
+        }, intervalSec * 1000);
     }
     async startClient(creds, tokens) {
         const client = this.buildClient(creds, tokens);
