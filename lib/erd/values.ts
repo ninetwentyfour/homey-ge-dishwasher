@@ -135,13 +135,13 @@ export const BASE_KWH_PER_CYCLE = 240 / 215; // ~1.116
 
 // Cycle selection (ERD 0x321b) → energy multiplier relative to Normal
 const CYCLE_ENERGY_FACTOR: Record<number, number> = {
-  0x00: 1.0,   // Auto
-  0x01: 1.25,  // Intense / Heavy
-  0x02: 1.0,   // Normal
-  0x03: 0.7,   // Delicate
-  0x04: 0.45,  // 30 min Quick
-  0x05: 0.8,   // Eco
-  0x06: 0.25,  // Rinse only
+  0x00: 1.0, // Auto
+  0x01: 1.25, // Intense / Heavy
+  0x02: 1.0, // Normal
+  0x03: 0.7, // Delicate
+  0x04: 0.45, // 30 min Quick
+  0x05: 0.8, // Eco
+  0x06: 0.25, // Rinse only
 };
 
 export function cycleSelectionEnergyFactor(selection: number): number {

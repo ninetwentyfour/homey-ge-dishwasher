@@ -3,11 +3,7 @@ import Homey from 'homey';
 import type GeDishwasherApp from '../../app';
 import { LOG_WS_EVENTS } from '../../lib/devflags';
 import { DishwasherErd } from '../../lib/erd/DishwasherErd';
-import {
-  parseErrorState,
-  parseTimeRemainingMinutes,
-  parseUint8,
-} from '../../lib/erd/parsers';
+import { parseErrorState, parseTimeRemainingMinutes, parseUint8 } from '../../lib/erd/parsers';
 import {
   BASE_KWH_PER_CYCLE,
   DoorStatus,
@@ -183,7 +179,9 @@ export default class DishwasherDevice extends Homey.Device {
     // Capture the initial time_remaining as the total cycle duration
     const currentRemaining = this.getCapabilityValue('dishwasher_time_remaining') as number | null;
     this.cycleTotalMinutes = currentRemaining && currentRemaining > 0 ? currentRemaining : null;
-    this.log(`Cycle started: selection=0x${this.cycleSelection.toString(16)}, totalMin=${this.cycleTotalMinutes}, baseKwh=${this.cycleStartKwh.toFixed(3)}`);
+    this.log(
+      `Cycle started: selection=0x${this.cycleSelection.toString(16)}, totalMin=${this.cycleTotalMinutes}, baseKwh=${this.cycleStartKwh.toFixed(3)}`,
+    );
   }
 
   private async onCycleStopped(completed: boolean): Promise<void> {
@@ -250,18 +248,24 @@ export default class DishwasherDevice extends Homey.Device {
     }
   }
 
-  private cyclePhaseToUiState(
-    phase: ReturnType<typeof rawCycleStateToPhase>,
-  ): DishwasherUiState {
+  private cyclePhaseToUiState(phase: ReturnType<typeof rawCycleStateToPhase>): DishwasherUiState {
     switch (phase) {
-      case 'sensing': return 'sensing';
-      case 'prewash': return 'prewash';
-      case 'main_wash': return 'main_wash';
-      case 'rinsing': return 'rinsing';
-      case 'drying': return 'drying';
-      case 'sanitizing': return 'sanitizing';
-      case 'paused': return 'paused';
-      default: return 'standby';
+      case 'sensing':
+        return 'sensing';
+      case 'prewash':
+        return 'prewash';
+      case 'main_wash':
+        return 'main_wash';
+      case 'rinsing':
+        return 'rinsing';
+      case 'drying':
+        return 'drying';
+      case 'sanitizing':
+        return 'sanitizing';
+      case 'paused':
+        return 'paused';
+      default:
+        return 'standby';
     }
   }
 

@@ -34,7 +34,6 @@ export default class DishwasherDriver extends Homey.Driver {
    */
   override async onPair(session: Homey.Driver.PairSession): Promise<void> {
     const app = this.homey.app as GeDishwasherApp;
-    let pendingCredentials: { username: string; password: string } | null = null;
 
     session.setHandler('showView', async (view: string) => {
       if (view === 'login' && app.hasCredentials()) {
@@ -48,18 +47,18 @@ export default class DishwasherDriver extends Homey.Driver {
       async (data: { username: string; password: string }): Promise<boolean> => {
         try {
           await app.setCredentials(data.username, data.password);
-          pendingCredentials = data;
           return true;
         } catch (err) {
           if (err instanceof SmartHQAuthError) {
             if (err.kind === 'mfa') {
               throw new Error(
                 'MFA enrollment required. Open the SmartHQ mobile app, clear any pending prompts, then try again.',
+                { cause: err },
               );
             }
-            throw new Error(err.message);
+            throw new Error(err.message, { cause: err });
           }
-          throw new Error(`SmartHQ login failed: ${(err as Error).message ?? err}`);
+          throw new Error(`SmartHQ login failed: ${(err as Error).message ?? err}`, { cause: err });
         }
       },
     );
@@ -70,14 +69,12 @@ export default class DishwasherDriver extends Homey.Driver {
         if (dishwashers.length === 0) {
           throw new Error('No dishwashers found on this SmartHQ account.');
         }
-        return dishwashers.map(this.applianceToPairDevice);
+        return dishwashers.map((a) => this.applianceToPairDevice(a));
       } catch (err) {
         // If listing failed because creds were just set but the client isn't
         // ready yet, swallow once and surface a friendly error.
         this.error('list_devices failed:', err);
         throw err;
-      } finally {
-        pendingCredentials = null;
       }
     });
   }

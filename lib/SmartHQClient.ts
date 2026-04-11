@@ -30,6 +30,7 @@ const KEEPALIVE_INTERVAL_MS = 30 * 1000;
 const RECONNECT_BASE_MS = 1000;
 const RECONNECT_MAX_MS = 60 * 1000;
 
+// oxlint-disable-next-line typescript/no-unsafe-declaration-merging
 export interface SmartHQClient {
   on(event: 'erd', listener: (event: ErdEvent) => void): this;
   on(event: 'connected', listener: () => void): this;
@@ -117,7 +118,12 @@ export class SmartHQClient extends EventEmitter {
     this.applyTokens(tokenSet);
   }
 
-  private applyTokens(tokenSet: { access_token?: string; refresh_token?: string; expires_at?: number; expires_in?: number }): void {
+  private applyTokens(tokenSet: {
+    access_token?: string;
+    refresh_token?: string;
+    expires_at?: number;
+    expires_in?: number;
+  }): void {
     if (!tokenSet.access_token) throw new Error('SmartHQ token response missing access_token');
     const expiresAt = tokenSet.expires_at
       ? tokenSet.expires_at * 1000

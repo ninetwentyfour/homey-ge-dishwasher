@@ -32,7 +32,11 @@ export default class GeDishwasherApp extends Homey.App {
     if (SIMULATE_CYCLE) {
       this.log('DEV: --simulate flag set, starting simulated cycle in 30s');
       setTimeout(() => {
-        try { this.simulateCycle(); } catch (err) { this.error('simulateCycle failed:', err); }
+        try {
+          this.simulateCycle();
+        } catch (err) {
+          this.error('simulateCycle failed:', err);
+        }
       }, 30_000);
     }
   }
@@ -79,7 +83,7 @@ export default class GeDishwasherApp extends Homey.App {
   hasCredentials(): boolean {
     return Boolean(
       this.homey.settings.get(SETTINGS_KEY_USERNAME) &&
-        this.homey.settings.get(SETTINGS_KEY_PASSWORD),
+      this.homey.settings.get(SETTINGS_KEY_PASSWORD),
     );
   }
 
@@ -143,7 +147,11 @@ export default class GeDishwasherApp extends Homey.App {
     // Cycle state = MainWash (0x03)
     client.emit('erd', { applianceId, erd: '0x300e', value: '03' });
     // Cycle name
-    client.emit('erd', { applianceId, erd: '0x301c', value: Buffer.from('Simulated ').toString('hex') });
+    client.emit('erd', {
+      applianceId,
+      erd: '0x301c',
+      value: Buffer.from('Simulated ').toString('hex'),
+    });
 
     let step = 0;
     const timer = setInterval(() => {
@@ -154,7 +162,8 @@ export default class GeDishwasherApp extends Homey.App {
 
       // Vary cycle phase for realism
       let phaseHex = '03'; // main_wash
-      if (remaining < totalMinutes * 0.3) phaseHex = '04'; // drying
+      if (remaining < totalMinutes * 0.3)
+        phaseHex = '04'; // drying
       else if (remaining < totalMinutes * 0.5) phaseHex = '09'; // rinsing
 
       client.emit('erd', { applianceId, erd: '0xd004', value: hex });
