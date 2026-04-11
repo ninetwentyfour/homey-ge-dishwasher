@@ -218,14 +218,22 @@ class DishwasherDevice extends homey_1.default.Device {
     }
     cyclePhaseToUiState(phase) {
         switch (phase) {
-            case 'sensing': return 'sensing';
-            case 'prewash': return 'prewash';
-            case 'main_wash': return 'main_wash';
-            case 'rinsing': return 'rinsing';
-            case 'drying': return 'drying';
-            case 'sanitizing': return 'sanitizing';
-            case 'paused': return 'paused';
-            default: return 'standby';
+            case 'sensing':
+                return 'sensing';
+            case 'prewash':
+                return 'prewash';
+            case 'main_wash':
+                return 'main_wash';
+            case 'rinsing':
+                return 'rinsing';
+            case 'drying':
+                return 'drying';
+            case 'sanitizing':
+                return 'sanitizing';
+            case 'paused':
+                return 'paused';
+            default:
+                return 'standby';
         }
     }
     async setCapabilityIfChanged(capability, value) {

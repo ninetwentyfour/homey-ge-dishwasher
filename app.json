@@ -4,14 +4,18 @@
   "version": "0.1.0",
   "compatibility": ">=5.0.0",
   "sdk": 3,
-  "platforms": ["local"],
+  "platforms": [
+    "local"
+  ],
   "name": {
     "en": "GE Dishwasher (SmartHQ)"
   },
   "description": {
     "en": "Monitor a GE dishwasher via the SmartHQ cloud API."
   },
-  "category": ["appliances"],
+  "category": [
+    "appliances"
+  ],
   "permissions": [],
   "images": {
     "small": "/assets/images/small.png",
@@ -95,8 +99,12 @@
       "energy": {
         "meterPowerImportedCapability": "meter_power"
       },
-      "platforms": ["local"],
-      "connectivity": ["cloud"],
+      "platforms": [
+        "local"
+      ],
+      "connectivity": [
+        "cloud"
+      ],
       "images": {
         "small": "/drivers/dishwasher/assets/images/small.png",
         "large": "/drivers/dishwasher/assets/images/large.png",

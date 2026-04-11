@@ -27,7 +27,6 @@ class DishwasherDriver extends homey_1.default.Driver {
      */
     async onPair(session) {
         const app = this.homey.app;
-        let pendingCredentials = null;
         session.setHandler('showView', async (view) => {
             if (view === 'login' && app.hasCredentials()) {
                 // Already signed in — skip straight to device list
@@ -37,7 +36,6 @@ class DishwasherDriver extends homey_1.default.Driver {
         session.setHandler('login', async (data) => {
             try {
                 await app.setCredentials(data.username, data.password);
-                pendingCredentials = data;
                 return true;
             }
             catch (err) {
@@ -56,16 +54,13 @@ class DishwasherDriver extends homey_1.default.Driver {
                 if (dishwashers.length === 0) {
                     throw new Error('No dishwashers found on this SmartHQ account.');
                 }
-                return dishwashers.map(this.applianceToPairDevice);
+                return dishwashers.map((a) => this.applianceToPairDevice(a));
             }
             catch (err) {
                 // If listing failed because creds were just set but the client isn't
                 // ready yet, swallow once and surface a friendly error.
                 this.error('list_devices failed:', err);
                 throw err;
-            }
-            finally {
-                pendingCredentials = null;
             }
         });
     }

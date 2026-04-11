@@ -135,7 +135,11 @@ class GeDishwasherApp extends homey_1.default.App {
         // Cycle state = MainWash (0x03)
         client.emit('erd', { applianceId, erd: '0x300e', value: '03' });
         // Cycle name
-        client.emit('erd', { applianceId, erd: '0x301c', value: Buffer.from('Simulated ').toString('hex') });
+        client.emit('erd', {
+            applianceId,
+            erd: '0x301c',
+            value: Buffer.from('Simulated ').toString('hex'),
+        });
         let step = 0;
         const timer = setInterval(() => {
             step++;

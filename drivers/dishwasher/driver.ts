@@ -53,12 +53,11 @@ export default class DishwasherDriver extends Homey.Driver {
             if (err.kind === 'mfa') {
               throw new Error(
                 'MFA enrollment required. Open the SmartHQ mobile app, clear any pending prompts, then try again.',
-                { cause: err },
               );
             }
-            throw new Error(err.message, { cause: err });
+            throw new Error(err.message);
           }
-          throw new Error(`SmartHQ login failed: ${(err as Error).message ?? err}`, { cause: err });
+          throw new Error(`SmartHQ login failed: ${(err as Error).message ?? err}`);
         }
       },
     );
