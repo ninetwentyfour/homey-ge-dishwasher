@@ -20,7 +20,8 @@ export const LOG_WS_EVENTS = ${debug};
 `,
 );
 
-// Build + reconcile npm + run
+// Restore dev deps (npm install --omit=dev strips them), build, reconcile for Homey
+await $`bun install`.quiet();
 await $`bun run build`;
 await $`npm install --omit=dev`.quiet();
 await $`bunx --bun homey app run`;

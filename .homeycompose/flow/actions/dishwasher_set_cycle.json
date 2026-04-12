@@ -1,0 +1,31 @@
+{
+  "id": "dishwasher_set_cycle",
+  "title": {
+    "en": "Set cycle to..."
+  },
+  "titleFormatted": {
+    "en": "Set cycle to [[cycle]]"
+  },
+  "hint": {
+    "en": "Sets the cycle selection. Applied when Start is pressed."
+  },
+  "args": [
+    {
+      "type": "device",
+      "name": "device",
+      "filter": "driver_id=dishwasher"
+    },
+    {
+      "type": "dropdown",
+      "name": "cycle",
+      "values": [
+        { "id": "autosense", "label": { "en": "AutoSense" } },
+        { "id": "heavy", "label": { "en": "Heavy" } },
+        { "id": "normal", "label": { "en": "Normal" } },
+        { "id": "onehour", "label": { "en": "1 Hr Wash" } },
+        { "id": "rinse", "label": { "en": "Rinse" } },
+        { "id": "cascade", "label": { "en": "Cascade P+" } }
+      ]
+    }
+  ]
+}

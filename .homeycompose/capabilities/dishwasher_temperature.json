@@ -1,0 +1,15 @@
+{
+  "type": "enum",
+  "title": {
+    "en": "Temperature"
+  },
+  "values": [
+    { "id": "normal", "title": { "en": "Normal" } },
+    { "id": "boost", "title": { "en": "Boost" } },
+    { "id": "sanitize", "title": { "en": "Sanitize" } }
+  ],
+  "getable": true,
+  "setable": true,
+  "uiComponent": "picker",
+  "insights": false
+}

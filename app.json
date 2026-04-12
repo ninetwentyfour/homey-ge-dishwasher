@@ -54,6 +54,101 @@
           }
         ]
       }
+    ],
+    "actions": [
+      {
+        "id": "dishwasher_cancel",
+        "title": {
+          "en": "Cancel dishwasher"
+        },
+        "hint": {
+          "en": "Cancels the currently running cycle."
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=dishwasher"
+          }
+        ]
+      },
+      {
+        "id": "dishwasher_set_cycle",
+        "title": {
+          "en": "Set cycle to..."
+        },
+        "titleFormatted": {
+          "en": "Set cycle to [[cycle]]"
+        },
+        "hint": {
+          "en": "Sets the cycle selection. Applied when Start is pressed."
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=dishwasher"
+          },
+          {
+            "type": "dropdown",
+            "name": "cycle",
+            "values": [
+              {
+                "id": "autosense",
+                "label": {
+                  "en": "AutoSense"
+                }
+              },
+              {
+                "id": "heavy",
+                "label": {
+                  "en": "Heavy"
+                }
+              },
+              {
+                "id": "normal",
+                "label": {
+                  "en": "Normal"
+                }
+              },
+              {
+                "id": "onehour",
+                "label": {
+                  "en": "1 Hr Wash"
+                }
+              },
+              {
+                "id": "rinse",
+                "label": {
+                  "en": "Rinse"
+                }
+              },
+              {
+                "id": "cascade",
+                "label": {
+                  "en": "Cascade P+"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "dishwasher_start",
+        "title": {
+          "en": "Start dishwasher"
+        },
+        "hint": {
+          "en": "Starts the dishwasher with the currently selected cycle. Remote start must be enabled on the physical unit."
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=dishwasher"
+          }
+        ]
+      }
     ]
   },
   "drivers": [
@@ -70,7 +165,12 @@
         "alarm_contact",
         "alarm_generic",
         "measure_power",
-        "meter_power"
+        "meter_power",
+        "dishwasher_cycle_selection",
+        "dishwasher_temperature",
+        "dishwasher_drying",
+        "button.start",
+        "button.cancel"
       ],
       "capabilitiesOptions": {
         "onoff": {
@@ -94,6 +194,16 @@
             "en": "Energy used"
           },
           "decimals": 3
+        },
+        "button.start": {
+          "title": {
+            "en": "Start"
+          }
+        },
+        "button.cancel": {
+          "title": {
+            "en": "Cancel"
+          }
         }
       },
       "energy": {
@@ -150,6 +260,54 @@
       "setable": false,
       "uiComponent": "sensor",
       "icon": "/assets/cycle.svg",
+      "insights": false
+    },
+    "dishwasher_cycle_selection": {
+      "type": "enum",
+      "title": {
+        "en": "Cycle"
+      },
+      "values": [
+        {
+          "id": "autosense",
+          "title": {
+            "en": "AutoSense"
+          }
+        },
+        {
+          "id": "heavy",
+          "title": {
+            "en": "Heavy"
+          }
+        },
+        {
+          "id": "normal",
+          "title": {
+            "en": "Normal"
+          }
+        },
+        {
+          "id": "onehour",
+          "title": {
+            "en": "1 Hr Wash"
+          }
+        },
+        {
+          "id": "rinse",
+          "title": {
+            "en": "Rinse"
+          }
+        },
+        {
+          "id": "cascade",
+          "title": {
+            "en": "Cascade P+"
+          }
+        }
+      ],
+      "getable": true,
+      "setable": true,
+      "uiComponent": "picker",
       "insights": false
     },
     "dishwasher_cycle_state": {
@@ -235,6 +393,66 @@
       "setable": false,
       "uiComponent": "sensor",
       "icon": "/assets/state.svg",
+      "insights": false
+    },
+    "dishwasher_drying": {
+      "type": "enum",
+      "title": {
+        "en": "Drying"
+      },
+      "values": [
+        {
+          "id": "off",
+          "title": {
+            "en": "Off"
+          }
+        },
+        {
+          "id": "power_dry",
+          "title": {
+            "en": "Power Dry"
+          }
+        },
+        {
+          "id": "max_dry",
+          "title": {
+            "en": "Max Dry"
+          }
+        }
+      ],
+      "getable": true,
+      "setable": true,
+      "uiComponent": "picker",
+      "insights": false
+    },
+    "dishwasher_temperature": {
+      "type": "enum",
+      "title": {
+        "en": "Temperature"
+      },
+      "values": [
+        {
+          "id": "normal",
+          "title": {
+            "en": "Normal"
+          }
+        },
+        {
+          "id": "boost",
+          "title": {
+            "en": "Boost"
+          }
+        },
+        {
+          "id": "sanitize",
+          "title": {
+            "en": "Sanitize"
+          }
+        }
+      ],
+      "getable": true,
+      "setable": true,
+      "uiComponent": "picker",
       "insights": false
     },
     "dishwasher_time_remaining": {

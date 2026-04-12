@@ -1,0 +1,16 @@
+{
+  "id": "dishwasher_start",
+  "title": {
+    "en": "Start dishwasher"
+  },
+  "hint": {
+    "en": "Starts the dishwasher with the currently selected cycle. Remote start must be enabled on the physical unit."
+  },
+  "args": [
+    {
+      "type": "device",
+      "name": "device",
+      "filter": "driver_id=dishwasher"
+    }
+  ]
+}

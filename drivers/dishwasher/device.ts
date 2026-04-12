@@ -28,16 +28,42 @@ const RUNNING_STATES: ReadonlySet<DishwasherUiState> = new Set<DishwasherUiState
 
 const STORE_KEY_CUMULATIVE_KWH = 'cumulativeKwh';
 
+// Cycle mapping for PDT755SYV1FS — derived from SmartHQ app WS observations.
+// 0x321b value → capability ID. 0x3007 byte 2 = cycle_id * 2.
+const CYCLE_MAP: Record<string, number> = {
+  autosense: 0x00,
+  heavy: 0x01,
+  normal: 0x02,
+  onehour: 0x03,
+  rinse: 0x04,
+  cascade: 0x05,
+};
+const CYCLE_MAP_REV: Record<number, string> = Object.fromEntries(
+  Object.entries(CYCLE_MAP).map(([k, v]) => [v, k]),
+);
+
+const TEMP_MAP: Record<string, string> = { normal: '00', boost: '01', sanitize: '02' };
+const TEMP_MAP_REV = Object.fromEntries(Object.entries(TEMP_MAP).map(([k, v]) => [v, k]));
+
+const DRYING_MAP: Record<string, string> = { off: '00', power_dry: '01', max_dry: '02' };
+const DRYING_MAP_REV = Object.fromEntries(Object.entries(DRYING_MAP).map(([k, v]) => [v, k]));
+
 export default class DishwasherDevice extends Homey.Device {
   private erdListener?: (event: ErdEvent) => void;
   private lastCycleState: DishwasherUiState | null = null;
   private lastOperatingMode: OperatingMode | null = null;
   private lastCyclePhase: ReturnType<typeof rawCycleStateToPhase> = 'na';
 
+  // Pre-flight state tracked from ERDs
+  private doorClosed = false;
+  private remoteStartEnabled = false;
+  private hasActiveError = false;
+  private currentUserSetting = '000004'; // track 0x3007 for read-modify-write
+
   // Energy estimation state
-  private cycleSelection = 0x02; // default: Normal
-  private cycleTotalMinutes: number | null = null; // initial time_remaining when cycle starts
-  private cycleStartKwh = 0; // cumulative kWh at cycle start
+  private cycleSelection = 0x02;
+  private cycleTotalMinutes: number | null = null;
+  private cycleStartKwh = 0;
   private cycleRunning = false;
 
   override async onInit(): Promise<void> {
@@ -45,7 +71,15 @@ export default class DishwasherDevice extends Homey.Device {
     this.log(`DishwasherDevice init: ${id}`);
 
     // Add capabilities introduced after initial pairing
-    for (const cap of ['meter_power', 'measure_power'] as const) {
+    for (const cap of [
+      'meter_power',
+      'measure_power',
+      'dishwasher_cycle_selection',
+      'dishwasher_temperature',
+      'dishwasher_drying',
+      'button.start',
+      'button.cancel',
+    ]) {
       if (!this.hasCapability(cap)) {
         await this.addCapability(cap);
         this.log(`Added missing capability: ${cap}`);
@@ -57,6 +91,17 @@ export default class DishwasherDevice extends Homey.Device {
     if (stored !== null && stored > 0) {
       await this.setCapabilityIfChanged('meter_power', stored);
     }
+
+    // Register control capability listeners
+    this.registerCapabilityListener('dishwasher_cycle_selection', async (value: string) => {
+      await this.setCycleSelection(value);
+    });
+    this.registerCapabilityListener('button.start', async () => {
+      await this.startDishwasher();
+    });
+    this.registerCapabilityListener('button.cancel', async () => {
+      await this.cancelDishwasher();
+    });
 
     const app = this.homey.app as GeDishwasherApp;
     if (!app.hasCredentials()) {
@@ -102,6 +147,8 @@ export default class DishwasherDevice extends Homey.Device {
     }
   }
 
+  // ─── ERD handling ────────────────────────────────────────────────────────
+
   private async handleErd(event: ErdEvent): Promise<void> {
     const erd = event.erd.toLowerCase();
     try {
@@ -123,6 +170,7 @@ export default class DishwasherDevice extends Homey.Device {
         }
         case DishwasherErd.DoorStatus: {
           const door = parseUint8(event.value) as DoorStatus;
+          this.doorClosed = door === DoorStatus.Closed;
           await this.setCapabilityIfChanged('alarm_contact', door === DoorStatus.Open);
           break;
         }
@@ -135,11 +183,34 @@ export default class DishwasherDevice extends Homey.Device {
           break;
         }
         case DishwasherErd.CycleSelection: {
-          this.cycleSelection = parseUint8(event.value);
+          const val = parseUint8(event.value);
+          this.cycleSelection = val;
+          const capValue = CYCLE_MAP_REV[val];
+          if (capValue) await this.setCapabilityIfChanged('dishwasher_cycle_selection', capValue);
           break;
         }
+        case DishwasherErd.UserSetting: {
+          this.currentUserSetting = event.value;
+          break;
+        }
+        case DishwasherErd.Temperature: {
+          const hex = parseUint8(event.value).toString(16).padStart(2, '0');
+          const capValue = TEMP_MAP_REV[hex];
+          if (capValue) await this.setCapabilityIfChanged('dishwasher_temperature', capValue);
+          break;
+        }
+        case DishwasherErd.Drying: {
+          const hex = parseUint8(event.value).toString(16).padStart(2, '0');
+          const capValue = DRYING_MAP_REV[hex];
+          if (capValue) await this.setCapabilityIfChanged('dishwasher_drying', capValue);
+          break;
+        }
+        case DishwasherErd.RemoteStartEnable:
+          this.remoteStartEnabled = parseUint8(event.value) === 0x01;
+          break;
         case DishwasherErd.Error: {
           const error = parseErrorState(event.value);
+          this.hasActiveError = error.active;
           await this.setCapabilityIfChanged('alarm_generic', error.active);
           if (error.active) {
             this.log(`Dishwasher reported error id=${error.errorId} (raw=${error.raw})`);
@@ -154,12 +225,64 @@ export default class DishwasherDevice extends Homey.Device {
     }
   }
 
+  // ─── Control methods (called by capability listeners + flow cards) ──────
+
+  async startDishwasher(): Promise<void> {
+    // Pre-flight checks
+    if (!this.doorClosed) {
+      throw new Error('Cannot start: door is open.');
+    }
+    if (!this.remoteStartEnabled) {
+      throw new Error(
+        'Cannot start: remote start is not enabled. Enable it in the SmartHQ app or on the dishwasher panel.',
+      );
+    }
+    if (this.lastOperatingMode === OperatingMode.CycleActive) {
+      throw new Error('Cannot start: a cycle is already running.');
+    }
+    if (this.hasActiveError) {
+      throw new Error('Cannot start: the dishwasher has an active error.');
+    }
+
+    // Write cycle + options via 0x3007 immediately before start
+    const cycle = this.getCapabilityValue('dishwasher_cycle_selection') as string | null;
+    if (cycle && CYCLE_MAP[cycle] !== undefined) {
+      await this.setCycleSelection(cycle);
+    }
+
+    this.log('Sending remote start command');
+    await this.writeControlErd(DishwasherErd.RemoteCommand, '01');
+  }
+
+  async cancelDishwasher(): Promise<void> {
+    this.log('Sending cancel command');
+    await this.writeControlErd(DishwasherErd.RemoteCommand, '02');
+  }
+
+  async setCycleSelection(value: string): Promise<void> {
+    const cycleId = CYCLE_MAP[value];
+    if (cycleId === undefined) throw new Error(`Unknown cycle: ${value}`);
+
+    // Write via 0x3007 (UserSetting) — the dishwasher honors this ERD.
+    // Byte 2 = cycle_id * 2, preserve bytes 0-1 from current value.
+    const prefix = this.currentUserSetting.slice(0, 4);
+    const newByte2 = (cycleId * 2).toString(16).padStart(2, '0');
+    const newValue = prefix + newByte2;
+    this.log(`Setting cycle to ${value} (id=${cycleId}): 0x3007 = ${newValue}`);
+    await this.writeControlErd(DishwasherErd.UserSetting, newValue);
+  }
+
+  private async writeControlErd(erd: string, value: string): Promise<void> {
+    const app = this.homey.app as GeDishwasherApp;
+    const client = app.getSmartHQClient();
+    const applianceId = this.getData().id as string;
+    await client.setErd(applianceId, erd, value);
+  }
+
   // ─── Energy estimation ───────────────────────────────────────────────────
 
   private async updateEnergyEstimate(currentMinutesRemaining: number): Promise<void> {
-    const isRunning = this.cycleRunning;
-
-    if (!isRunning) return;
+    if (!this.cycleRunning) return;
     if (this.cycleTotalMinutes === null || this.cycleTotalMinutes <= 0) return;
 
     const elapsed = this.cycleTotalMinutes - currentMinutesRemaining;
@@ -176,7 +299,6 @@ export default class DishwasherDevice extends Homey.Device {
   private async onCycleStarted(): Promise<void> {
     this.cycleRunning = true;
     this.cycleStartKwh = this.getCumulativeKwh();
-    // Capture the initial time_remaining as the total cycle duration
     const currentRemaining = this.getCapabilityValue('dishwasher_time_remaining') as number | null;
     this.cycleTotalMinutes = currentRemaining && currentRemaining > 0 ? currentRemaining : null;
     this.log(
@@ -189,7 +311,6 @@ export default class DishwasherDevice extends Homey.Device {
     this.cycleRunning = false;
 
     if (completed) {
-      // Add the full cycle's estimated kWh
       const factor = cycleSelectionEnergyFactor(this.cycleSelection);
       const cycleKwh = BASE_KWH_PER_CYCLE * factor;
       const totalKwh = Math.round((this.cycleStartKwh + cycleKwh) * 1000) / 1000;
@@ -197,7 +318,6 @@ export default class DishwasherDevice extends Homey.Device {
       await this.setCapabilityIfChanged('meter_power', totalKwh);
       await this.setStoreValue(STORE_KEY_CUMULATIVE_KWH, totalKwh);
     } else {
-      // Cycle was cancelled/paused — keep whatever partial estimate we had
       const current = (this.getCapabilityValue('meter_power') as number) ?? this.cycleStartKwh;
       await this.setStoreValue(STORE_KEY_CUMULATIVE_KWH, current);
     }
@@ -240,7 +360,6 @@ export default class DishwasherDevice extends Homey.Device {
       await this.onCycleStarted();
     } else if (wasRunning && !isRunning) {
       await this.onCycleStopped(next === 'complete');
-      // Fire the flow trigger on complete
       if (next === 'complete') {
         const driver = this.driver as DishwasherDriver;
         driver.triggerCycleFinished(this);
@@ -293,10 +412,6 @@ export default class DishwasherDevice extends Homey.Device {
   }
 }
 
-/**
- * Some SmartHQ string-valued ERDs (e.g. CycleName) are returned as the raw
- * UTF-8 bytes encoded as hex. Decode to a printable string and trim padding.
- */
 function decodeAsciiValue(hex: string): string {
   const cleaned = hex.replace(/^0x/i, '');
   if (cleaned.length === 0) return '';

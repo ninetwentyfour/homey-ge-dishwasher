@@ -1,0 +1,18 @@
+{
+  "type": "enum",
+  "title": {
+    "en": "Cycle"
+  },
+  "values": [
+    { "id": "autosense", "title": { "en": "AutoSense" } },
+    { "id": "heavy", "title": { "en": "Heavy" } },
+    { "id": "normal", "title": { "en": "Normal" } },
+    { "id": "onehour", "title": { "en": "1 Hr Wash" } },
+    { "id": "rinse", "title": { "en": "Rinse" } },
+    { "id": "cascade", "title": { "en": "Cascade P+" } }
+  ],
+  "getable": true,
+  "setable": true,
+  "uiComponent": "picker",
+  "insights": false
+}

@@ -14,7 +14,15 @@ export const DishwasherErd = {
   RemoteStartEnable: '0x3087',
   IsClean: '0xd003',
   TimeRemaining: '0xd004',
+  // Control ERDs (writable)
   CycleSelection: '0x321b',
+  Temperature: '0x321c',
+  Drying: '0x321d',
+  WashZone: '0x321e',
+  Steam: '0x321f',
+  BottleJets: '0x3220',
+  DelayStart: '0x321a',
+  RemoteCommand: '0x3204',
 } as const;
 
 export type DishwasherErdKey = keyof typeof DishwasherErd;

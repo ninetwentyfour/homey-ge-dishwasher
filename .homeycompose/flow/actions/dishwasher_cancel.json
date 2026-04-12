@@ -1,0 +1,16 @@
+{
+  "id": "dishwasher_cancel",
+  "title": {
+    "en": "Cancel dishwasher"
+  },
+  "hint": {
+    "en": "Cancels the currently running cycle."
+  },
+  "args": [
+    {
+      "type": "device",
+      "name": "device",
+      "filter": "driver_id=dishwasher"
+    }
+  ]
+}

@@ -11,7 +11,12 @@
     "alarm_contact",
     "alarm_generic",
     "measure_power",
-    "meter_power"
+    "meter_power",
+    "dishwasher_cycle_selection",
+    "dishwasher_temperature",
+    "dishwasher_drying",
+    "button.start",
+    "button.cancel"
   ],
   "capabilitiesOptions": {
     "onoff": {
@@ -27,6 +32,12 @@
     "meter_power": {
       "title": { "en": "Energy used" },
       "decimals": 3
+    },
+    "button.start": {
+      "title": { "en": "Start" }
+    },
+    "button.cancel": {
+      "title": { "en": "Cancel" }
     }
   },
   "energy": {

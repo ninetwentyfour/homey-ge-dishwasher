@@ -1,0 +1,15 @@
+{
+  "type": "enum",
+  "title": {
+    "en": "Drying"
+  },
+  "values": [
+    { "id": "off", "title": { "en": "Off" } },
+    { "id": "power_dry", "title": { "en": "Power Dry" } },
+    { "id": "max_dry", "title": { "en": "Max Dry" } }
+  ],
+  "getable": true,
+  "setable": true,
+  "uiComponent": "picker",
+  "insights": false
+}

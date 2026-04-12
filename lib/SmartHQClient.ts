@@ -178,6 +178,42 @@ export class SmartHQClient extends EventEmitter {
     return String(res.data?.value ?? '');
   }
 
+  async setErd(applianceId: string, erd: string, value: string): Promise<void> {
+    await this.ensureAuthenticated();
+    if (!this.userId) await this.fetchUserId();
+
+    // Try uppercase with 0x prefix (e.g. "0x321B")
+    const erdFormatted = '0x' + erd.replace(/^0x/i, '').toUpperCase();
+
+    const body = {
+      kind: 'appliance#erdListEntry',
+      userId: this.userId,
+      applianceId,
+      erd: erdFormatted,
+      value,
+    };
+
+    this.logger.log(`setErd: POST /appliance/${applianceId}/erd/${erdFormatted} value=${value}`);
+    try {
+      await this.http.post(`/appliance/${applianceId}/erd/${erdFormatted}`, body);
+    } catch (err: unknown) {
+      const axErr = err as { response?: { status?: number; data?: unknown } };
+      this.logger.error(
+        `setErd failed:`,
+        axErr.response?.status,
+        JSON.stringify(axErr.response?.data),
+      );
+      throw err;
+    }
+  }
+
+  private async fetchUserId(): Promise<void> {
+    const res = await this.http.get('/appliance');
+    this.userId = res.data?.userId ?? null;
+    if (!this.userId) throw new Error('SmartHQ: could not resolve userId');
+    this.logger.log(`SmartHQ: resolved userId=${this.userId}`);
+  }
+
   async listAllErds(applianceId: string): Promise<Array<{ erd: string; value: string }>> {
     await this.ensureAuthenticated();
     const res = await this.http.get(`/appliance/${applianceId}/erd`);

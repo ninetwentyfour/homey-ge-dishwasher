@@ -3,6 +3,7 @@ import Homey from 'homey';
 import type GeDishwasherApp from '../../app';
 import { SmartHQAuthError } from '../../lib/auth';
 import type { Appliance } from '../../lib/types';
+import type DishwasherDevice from './device';
 
 interface PairListDevice {
   name: string;
@@ -15,6 +16,24 @@ export default class DishwasherDriver extends Homey.Driver {
   override async onInit(): Promise<void> {
     this.log('DishwasherDriver init');
     this.cycleFinishedTrigger = this.homey.flow.getDeviceTriggerCard('dishwasher_cycle_finished');
+
+    this.homey.flow
+      .getActionCard('dishwasher_start')
+      .registerRunListener(async (args: { device: DishwasherDevice }) => {
+        await args.device.startDishwasher();
+      });
+
+    this.homey.flow
+      .getActionCard('dishwasher_cancel')
+      .registerRunListener(async (args: { device: DishwasherDevice }) => {
+        await args.device.cancelDishwasher();
+      });
+
+    this.homey.flow
+      .getActionCard('dishwasher_set_cycle')
+      .registerRunListener(async (args: { device: DishwasherDevice; cycle: string }) => {
+        await args.device.setCycleSelection(args.cycle);
+      });
   }
 
   /**

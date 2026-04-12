@@ -9,6 +9,21 @@ class DishwasherDriver extends homey_1.default.Driver {
     async onInit() {
         this.log('DishwasherDriver init');
         this.cycleFinishedTrigger = this.homey.flow.getDeviceTriggerCard('dishwasher_cycle_finished');
+        this.homey.flow
+            .getActionCard('dishwasher_start')
+            .registerRunListener(async (args) => {
+            await args.device.startDishwasher();
+        });
+        this.homey.flow
+            .getActionCard('dishwasher_cancel')
+            .registerRunListener(async (args) => {
+            await args.device.cancelDishwasher();
+        });
+        this.homey.flow
+            .getActionCard('dishwasher_set_cycle')
+            .registerRunListener(async (args) => {
+            await args.device.setCycleSelection(args.cycle);
+        });
     }
     /**
      * Fired by Device when its cycle state transitions from running to complete.
