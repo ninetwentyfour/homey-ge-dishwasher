@@ -93,6 +93,13 @@ export default class DishwasherDevice extends Homey.Device {
     }
 
     // Register control capability listeners
+    this.registerCapabilityListener('onoff', async (value: boolean) => {
+      if (value) {
+        await this.startDishwasher();
+      } else {
+        await this.cancelDishwasher();
+      }
+    });
     this.registerCapabilityListener('dishwasher_cycle_selection', async (value: string) => {
       await this.setCycleSelection(value);
     });

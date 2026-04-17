@@ -73,6 +73,14 @@ class DishwasherDevice extends homey_1.default.Device {
             await this.setCapabilityIfChanged('meter_power', stored);
         }
         // Register control capability listeners
+        this.registerCapabilityListener('onoff', async (value) => {
+            if (value) {
+                await this.startDishwasher();
+            }
+            else {
+                await this.cancelDishwasher();
+            }
+        });
         this.registerCapabilityListener('dishwasher_cycle_selection', async (value) => {
             await this.setCycleSelection(value);
         });

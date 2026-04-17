@@ -156,7 +156,7 @@
       "name": {
         "en": "Dishwasher"
       },
-      "class": "other",
+      "class": "socket",
       "capabilities": [
         "dishwasher_cycle_state",
         "dishwasher_cycle_name",
@@ -174,7 +174,6 @@
       ],
       "capabilitiesOptions": {
         "onoff": {
-          "setable": false,
           "title": {
             "en": "Running"
           }

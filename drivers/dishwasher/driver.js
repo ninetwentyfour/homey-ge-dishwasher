@@ -54,13 +54,12 @@ class DishwasherDriver extends homey_1.default.Driver {
                 return true;
             }
             catch (err) {
-                if (err instanceof auth_1.SmartHQAuthError) {
-                    if (err.kind === 'mfa') {
-                        throw new Error('MFA enrollment required. Open the SmartHQ mobile app, clear any pending prompts, then try again.');
-                    }
-                    throw new Error(err.message);
-                }
-                throw new Error(`SmartHQ login failed: ${err.message ?? err}`);
+                const msg = err instanceof auth_1.SmartHQAuthError
+                    ? err.kind === 'mfa'
+                        ? 'MFA enrollment required. Open the SmartHQ mobile app, clear any pending prompts, then try again.'
+                        : err.message
+                    : `SmartHQ login failed: ${err.message ?? err}`;
+                throw new Error(msg);
             }
         });
         session.setHandler('list_devices', async () => {
