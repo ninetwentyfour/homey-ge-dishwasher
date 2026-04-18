@@ -10,4 +10,11 @@ module.exports = {
         app.simulateCycle();
         return { ok: true, message: 'Simulated 10-minute Normal cycle started. Watch logs.' };
     },
+    async getStatus({ homey }) {
+        return homey.app.getStatus();
+    },
+    async resetEnergy({ homey }) {
+        await homey.app.resetEnergy();
+        return { ok: true };
+    },
 };

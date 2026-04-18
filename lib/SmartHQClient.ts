@@ -350,6 +350,10 @@ export class SmartHQClient extends EventEmitter {
     }
   }
 
+  get connected(): boolean {
+    return this.ws?.readyState === WebSocket.OPEN;
+  }
+
   hasCredentials(): boolean {
     return Boolean(this.credentials.username && this.credentials.password);
   }

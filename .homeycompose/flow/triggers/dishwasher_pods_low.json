@@ -1,0 +1,23 @@
+{
+  "id": "dishwasher_pods_low",
+  "title": {
+    "en": "Detergent pods running low"
+  },
+  "hint": {
+    "en": "Fires when the detergent pod count drops to 3 or below."
+  },
+  "tokens": [
+    {
+      "name": "pods",
+      "type": "number",
+      "title": { "en": "Pods remaining" }
+    }
+  ],
+  "args": [
+    {
+      "type": "device",
+      "name": "device",
+      "filter": "driver_id=dishwasher"
+    }
+  ]
+}

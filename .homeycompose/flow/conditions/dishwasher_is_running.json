@@ -1,0 +1,16 @@
+{
+  "id": "dishwasher_is_running",
+  "title": {
+    "en": "Dishwasher !{{is|isn't}} running"
+  },
+  "hint": {
+    "en": "Check if the dishwasher is currently running a cycle."
+  },
+  "args": [
+    {
+      "type": "device",
+      "name": "device",
+      "filter": "driver_id=dishwasher"
+    }
+  ]
+}

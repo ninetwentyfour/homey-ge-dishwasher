@@ -1,0 +1,16 @@
+{
+  "id": "dishwasher_door_closed",
+  "title": {
+    "en": "Dishwasher door closed"
+  },
+  "hint": {
+    "en": "Fires when the dishwasher door is closed."
+  },
+  "args": [
+    {
+      "type": "device",
+      "name": "device",
+      "filter": "driver_id=dishwasher"
+    }
+  ]
+}

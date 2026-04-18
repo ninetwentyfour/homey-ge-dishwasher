@@ -1,0 +1,16 @@
+{
+  "id": "dishwasher_door_opened",
+  "title": {
+    "en": "Dishwasher door opened"
+  },
+  "hint": {
+    "en": "Fires when the dishwasher door is opened."
+  },
+  "args": [
+    {
+      "type": "device",
+      "name": "device",
+      "filter": "driver_id=dishwasher"
+    }
+  ]
+}

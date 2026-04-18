@@ -12,11 +12,28 @@ interface PairListDevice {
 
 export default class DishwasherDriver extends Homey.Driver {
   private cycleFinishedTrigger?: Homey.FlowCardTriggerDevice;
+  private cycleStartedTrigger?: Homey.FlowCardTriggerDevice;
+  private doorOpenedTrigger?: Homey.FlowCardTriggerDevice;
+  private doorClosedTrigger?: Homey.FlowCardTriggerDevice;
+  private errorTrigger?: Homey.FlowCardTriggerDevice;
+  private podsLowTrigger?: Homey.FlowCardTriggerDevice;
+  private maintenanceReminderTrigger?: Homey.FlowCardTriggerDevice;
 
   override async onInit(): Promise<void> {
     this.log('DishwasherDriver init');
-    this.cycleFinishedTrigger = this.homey.flow.getDeviceTriggerCard('dishwasher_cycle_finished');
 
+    // Triggers
+    this.cycleFinishedTrigger = this.homey.flow.getDeviceTriggerCard('dishwasher_cycle_finished');
+    this.cycleStartedTrigger = this.homey.flow.getDeviceTriggerCard('dishwasher_cycle_started');
+    this.doorOpenedTrigger = this.homey.flow.getDeviceTriggerCard('dishwasher_door_opened');
+    this.doorClosedTrigger = this.homey.flow.getDeviceTriggerCard('dishwasher_door_closed');
+    this.errorTrigger = this.homey.flow.getDeviceTriggerCard('dishwasher_error');
+    this.podsLowTrigger = this.homey.flow.getDeviceTriggerCard('dishwasher_pods_low');
+    this.maintenanceReminderTrigger = this.homey.flow.getDeviceTriggerCard(
+      'dishwasher_maintenance_reminder',
+    );
+
+    // Actions
     this.homey.flow
       .getActionCard('dishwasher_start')
       .registerRunListener(async (args: { device: DishwasherDevice }) => {
@@ -34,29 +51,72 @@ export default class DishwasherDriver extends Homey.Driver {
       .registerRunListener(async (args: { device: DishwasherDevice; cycle: string }) => {
         await args.device.setCycleSelection(args.cycle);
       });
+
+    // Conditions
+    this.homey.flow
+      .getConditionCard('dishwasher_is_running')
+      .registerRunListener(async (args: { device: DishwasherDevice }) => {
+        return args.device.isRunning();
+      });
+
+    this.homey.flow
+      .getConditionCard('dishwasher_door_open')
+      .registerRunListener(async (args: { device: DishwasherDevice }) => {
+        return args.device.isDoorOpen();
+      });
   }
 
-  /**
-   * Fired by Device when its cycle state transitions from running to complete.
-   */
+  // ─── Trigger helpers (called from Device) ─────────────────────────────
+
   triggerCycleFinished(device: Homey.Device): void {
-    if (!this.cycleFinishedTrigger) return;
-    this.cycleFinishedTrigger.trigger(device).catch((err) => {
-      this.error('Failed to trigger dishwasher_cycle_finished:', err);
+    this.fireTrigger(this.cycleFinishedTrigger, device, 'dishwasher_cycle_finished');
+  }
+
+  triggerCycleStarted(device: Homey.Device): void {
+    this.fireTrigger(this.cycleStartedTrigger, device, 'dishwasher_cycle_started');
+  }
+
+  triggerDoorOpened(device: Homey.Device): void {
+    this.fireTrigger(this.doorOpenedTrigger, device, 'dishwasher_door_opened');
+  }
+
+  triggerDoorClosed(device: Homey.Device): void {
+    this.fireTrigger(this.doorClosedTrigger, device, 'dishwasher_door_closed');
+  }
+
+  triggerError(device: Homey.Device): void {
+    this.fireTrigger(this.errorTrigger, device, 'dishwasher_error');
+  }
+
+  triggerPodsLow(device: Homey.Device, pods: number): void {
+    if (!this.podsLowTrigger) return;
+    this.podsLowTrigger.trigger(device, { pods }).catch((err) => {
+      this.error('Failed to trigger dishwasher_pods_low:', err);
     });
   }
 
-  /**
-   * Pair flow:
-   *   - login view collects credentials (skipped if creds already saved at app level)
-   *   - list_devices view returns dishwashers
-   */
+  triggerMaintenanceReminder(device: Homey.Device): void {
+    this.fireTrigger(this.maintenanceReminderTrigger, device, 'dishwasher_maintenance_reminder');
+  }
+
+  private fireTrigger(
+    card: Homey.FlowCardTriggerDevice | undefined,
+    device: Homey.Device,
+    name: string,
+  ): void {
+    if (!card) return;
+    card.trigger(device).catch((err) => {
+      this.error(`Failed to trigger ${name}:`, err);
+    });
+  }
+
+  // ─── Pairing ──────────────────────────────────────────────────────────
+
   override async onPair(session: Homey.Driver.PairSession): Promise<void> {
     const app = this.homey.app as GeDishwasherApp;
 
     session.setHandler('showView', async (view: string) => {
       if (view === 'login' && app.hasCredentials()) {
-        // Already signed in — skip straight to device list
         await session.showView('list_devices');
       }
     });
@@ -87,8 +147,6 @@ export default class DishwasherDriver extends Homey.Driver {
         }
         return dishwashers.map((a) => this.applianceToPairDevice(a));
       } catch (err) {
-        // If listing failed because creds were just set but the client isn't
-        // ready yet, swallow once and surface a friendly error.
         this.error('list_devices failed:', err);
         throw err;
       }

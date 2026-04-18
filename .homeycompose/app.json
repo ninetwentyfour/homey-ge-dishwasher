@@ -8,7 +8,7 @@
     "en": "GE Dishwasher (SmartHQ)"
   },
   "description": {
-    "en": "Monitor a GE dishwasher via the SmartHQ cloud API."
+    "en": "Monitor and control a GE dishwasher via the SmartHQ cloud API."
   },
   "category": ["appliances"],
   "permissions": [],
@@ -29,6 +29,14 @@
     "simulateCycle": {
       "method": "POST",
       "path": "/simulate-cycle"
+    },
+    "getStatus": {
+      "method": "GET",
+      "path": "/status"
+    },
+    "resetEnergy": {
+      "method": "POST",
+      "path": "/reset-energy"
     }
   }
 }

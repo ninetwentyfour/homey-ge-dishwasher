@@ -99,6 +99,41 @@ class GeDishwasherApp extends homey_1.default.App {
         this.homey.settings.unset(SETTINGS_KEY_TOKENS);
     }
     /**
+     * Status summary for the settings page.
+     */
+    getStatus() {
+        const username = this.getCurrentUsername();
+        const connected = this.client?.connected ?? false;
+        const devices = [];
+        try {
+            const driver = this.homey.drivers.getDriver('dishwasher');
+            for (const device of driver.getDevices()) {
+                devices.push({
+                    name: device.getName(),
+                    state: device.getCapabilityValue('dishwasher_cycle_state'),
+                    energy: device.getCapabilityValue('meter_power'),
+                    power: device.getCapabilityValue('measure_power'),
+                    pods: device.getCapabilityValue('dishwasher_pods_remaining'),
+                });
+            }
+        }
+        catch {
+            // driver not ready
+        }
+        return { username, connected, devices };
+    }
+    /**
+     * Reset cumulative energy counter for all devices.
+     */
+    async resetEnergy() {
+        const driver = this.homey.drivers.getDriver('dishwasher');
+        for (const device of driver.getDevices()) {
+            await device.setCapabilityValue('meter_power', 0);
+            await device.setStoreValue('cumulativeKwh', 0);
+        }
+        this.log('Energy counters reset');
+    }
+    /**
      * Convenience for the driver pair flow when creds are already saved: returns
      * dishwashers on the SmartHQ account, filtered by appliance type.
      */

@@ -1,0 +1,16 @@
+{
+  "type": "number",
+  "title": {
+    "en": "Pods remaining"
+  },
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor",
+  "units": {
+    "en": "pods"
+  },
+  "min": 0,
+  "max": 50,
+  "step": 1,
+  "insights": true
+}

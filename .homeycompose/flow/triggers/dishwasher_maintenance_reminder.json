@@ -1,0 +1,16 @@
+{
+  "id": "dishwasher_maintenance_reminder",
+  "title": {
+    "en": "Maintenance reminder"
+  },
+  "hint": {
+    "en": "Fires when the dishwasher signals a maintenance reminder (clean filter, add rinse aid, etc.)."
+  },
+  "args": [
+    {
+      "type": "device",
+      "name": "device",
+      "filter": "driver_id=dishwasher"
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "id": "dishwasher_error",
+  "title": {
+    "en": "Dishwasher error detected"
+  },
+  "hint": {
+    "en": "Fires when the dishwasher reports an error."
+  },
+  "args": [
+    {
+      "type": "device",
+      "name": "device",
+      "filter": "driver_id=dishwasher"
+    }
+  ]
+}

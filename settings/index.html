@@ -5,66 +5,193 @@
     <title>GE Dishwasher (SmartHQ)</title>
     <style>
       body { font-family: -apple-system, system-ui, sans-serif; margin: 0; padding: 24px; background: #f6f7f8; color: #1a1a1a; }
-      .card { background: #fff; border-radius: 12px; padding: 24px; max-width: 480px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
-      h1 { font-size: 20px; margin: 0 0 12px; }
-      p { color: #555; margin: 0 0 16px; }
-      .row { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
-      .label { font-size: 13px; color: #888; text-transform: uppercase; letter-spacing: 0.04em; }
-      .value { font-size: 16px; font-weight: 500; }
-      button { background: #c0392b; color: #fff; border: none; padding: 10px 16px; border-radius: 8px; font-size: 14px; cursor: pointer; }
-      button:hover { background: #a93226; }
+      .card { background: #fff; border-radius: 12px; padding: 24px; max-width: 480px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); margin-bottom: 16px; }
+      h1 { font-size: 20px; margin: 0 0 16px; }
+      h2 { font-size: 16px; margin: 0 0 12px; color: #333; }
+      .label { font-size: 13px; color: #888; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 2px; }
+      .value { font-size: 16px; font-weight: 500; margin-bottom: 12px; }
+      .row { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+      .indicator { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+      .indicator.green { background: #2e7d32; }
+      .indicator.red { background: #c0392b; }
+      .indicator.gray { background: #999; }
+      .device-card { background: #f9fafb; border-radius: 8px; padding: 16px; margin-bottom: 12px; }
+      .device-name { font-size: 15px; font-weight: 600; margin-bottom: 8px; }
+      .device-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+      .device-grid .label { font-size: 12px; }
+      .device-grid .value { font-size: 14px; margin-bottom: 0; }
+      .state-badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; }
+      .state-running { background: #e8f5e9; color: #2e7d32; }
+      .state-idle { background: #f5f5f5; color: #666; }
+      .state-error { background: #ffebee; color: #c0392b; }
+      button { border: none; padding: 10px 16px; border-radius: 8px; font-size: 14px; cursor: pointer; }
       button:disabled { background: #ccc; cursor: not-allowed; }
+      .btn-danger { background: #c0392b; color: #fff; }
+      .btn-danger:hover:not(:disabled) { background: #a93226; }
+      .btn-secondary { background: #eee; color: #333; }
+      .btn-secondary:hover:not(:disabled) { background: #ddd; }
+      .btn-row { display: flex; gap: 8px; margin-top: 8px; }
       .status { font-size: 13px; color: #2e7d32; margin-top: 12px; min-height: 18px; }
       .status.error { color: #c0392b; }
+      .empty { color: #999; font-style: italic; font-size: 14px; }
     </style>
   </head>
   <body>
+    <!-- Account -->
     <div class="card">
-      <h1 data-i18n="settings.title">GE Dishwasher (SmartHQ)</h1>
+      <h1>GE Dishwasher (SmartHQ)</h1>
       <div class="row">
+        <div class="indicator" id="connIndicator"></div>
         <div>
-          <div class="label" data-i18n="settings.loggedInAs">Signed in as</div>
-          <div class="value" id="account">—</div>
+          <div class="label">Account</div>
+          <div class="value" id="account">-</div>
         </div>
       </div>
-      <button id="signout" data-i18n="settings.signOut">Sign out</button>
-      <div class="status" id="status"></div>
+      <div class="label">Connection</div>
+      <div class="value" id="connStatus">-</div>
+      <button class="btn-danger" id="signout">Sign out</button>
+      <div class="status" id="accountStatus"></div>
     </div>
+
+    <!-- Devices -->
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <h2 style="margin:0">Devices</h2>
+        <button class="btn-secondary" id="refresh" style="padding:6px 12px;font-size:13px">Refresh</button>
+      </div>
+      <div id="deviceList"><p class="empty">Loading...</p></div>
+    </div>
+
+    <!-- Energy -->
+    <div class="card">
+      <h2>Energy</h2>
+      <div class="label">Cumulative usage</div>
+      <div class="value" id="totalEnergy">-</div>
+      <button class="btn-secondary" id="resetEnergy">Reset energy counter</button>
+      <div class="status" id="energyStatus"></div>
+    </div>
+
     <script>
       function onHomeyReady(Homey) {
-        const accountEl = document.getElementById('account');
-        const statusEl = document.getElementById('status');
-        const signOutBtn = document.getElementById('signout');
+        var signOutBtn = document.getElementById('signout');
+        var refreshBtn = document.getElementById('refresh');
+        var resetEnergyBtn = document.getElementById('resetEnergy');
+        var accountEl = document.getElementById('account');
+        var connStatusEl = document.getElementById('connStatus');
+        var connIndicator = document.getElementById('connIndicator');
+        var deviceListEl = document.getElementById('deviceList');
+        var totalEnergyEl = document.getElementById('totalEnergy');
+        var accountStatusEl = document.getElementById('accountStatus');
+        var energyStatusEl = document.getElementById('energyStatus');
 
-        function refresh() {
-          Homey.get('smarthq.username', (err, value) => {
-            if (err || !value) {
-              accountEl.textContent = Homey.__('settings.notLoggedIn') || 'Not signed in';
-              signOutBtn.disabled = true;
+        var RUNNING = ['sensing','prewash','main_wash','rinsing','drying','sanitizing'];
+
+        function stateClass(s) {
+          if (!s) return 'state-idle';
+          if (RUNNING.indexOf(s) !== -1) return 'state-running';
+          if (s === 'complete' || s === 'standby' || s === 'off' || s === 'delay') return 'state-idle';
+          return 'state-error';
+        }
+
+        function stateLabel(s) {
+          if (!s) return 'Unknown';
+          return s.replace(/_/g, ' ').replace(/\b\w/g, function(c){ return c.toUpperCase(); });
+        }
+
+        function loadStatus() {
+          Homey.api('GET', '/status', function(err, data) {
+            if (err || !data) {
+              deviceListEl.innerHTML = '<p class="empty">Could not load status.</p>';
               return;
             }
-            accountEl.textContent = value;
-            signOutBtn.disabled = false;
+
+            // Account
+            accountEl.textContent = data.username || 'Not signed in';
+            signOutBtn.disabled = !data.username;
+
+            // Connection
+            if (!data.username) {
+              connStatusEl.textContent = 'Not configured';
+              connIndicator.className = 'indicator gray';
+            } else if (data.connected) {
+              connStatusEl.textContent = 'Connected (WebSocket)';
+              connIndicator.className = 'indicator green';
+            } else {
+              connStatusEl.textContent = 'Disconnected';
+              connIndicator.className = 'indicator red';
+            }
+
+            // Devices
+            if (!data.devices || data.devices.length === 0) {
+              deviceListEl.innerHTML = '<p class="empty">No devices paired.</p>';
+              totalEnergyEl.textContent = '-';
+              return;
+            }
+
+            var totalKwh = 0;
+            var html = '';
+            for (var i = 0; i < data.devices.length; i++) {
+              var d = data.devices[i];
+              var energy = (d.energy != null) ? d.energy : 0;
+              totalKwh += energy;
+              html += '<div class="device-card">';
+              html += '<div class="device-name">' + esc(d.name) + '</div>';
+              html += '<div class="device-grid">';
+              html += '<div><div class="label">Status</div><div class="value"><span class="state-badge ' + stateClass(d.state) + '">' + stateLabel(d.state) + '</span></div></div>';
+              html += '<div><div class="label">Power</div><div class="value">' + (d.power != null ? d.power + ' W' : '-') + '</div></div>';
+              html += '<div><div class="label">Energy</div><div class="value">' + energy.toFixed(3) + ' kWh</div></div>';
+              html += '<div><div class="label">Pods</div><div class="value">' + (d.pods != null ? d.pods : '-') + '</div></div>';
+              html += '</div></div>';
+            }
+            deviceListEl.innerHTML = html;
+            totalEnergyEl.textContent = totalKwh.toFixed(3) + ' kWh';
           });
         }
 
-        signOutBtn.addEventListener('click', () => {
-          statusEl.classList.remove('error');
-          statusEl.textContent = '';
+        function esc(s) {
+          var d = document.createElement('div');
+          d.textContent = s;
+          return d.innerHTML;
+        }
+
+        signOutBtn.addEventListener('click', function() {
+          accountStatusEl.className = 'status';
+          accountStatusEl.textContent = '';
           signOutBtn.disabled = true;
-          Homey.api('POST', '/signout', {}, (err) => {
+          Homey.api('POST', '/signout', {}, function(err) {
             if (err) {
-              statusEl.classList.add('error');
-              statusEl.textContent = err.message || String(err);
+              accountStatusEl.className = 'status error';
+              accountStatusEl.textContent = err.message || String(err);
               signOutBtn.disabled = false;
               return;
             }
-            statusEl.textContent = Homey.__('settings.signedOut') || 'Signed out.';
-            refresh();
+            accountStatusEl.textContent = 'Signed out.';
+            loadStatus();
           });
         });
 
-        refresh();
+        refreshBtn.addEventListener('click', function() {
+          loadStatus();
+        });
+
+        resetEnergyBtn.addEventListener('click', function() {
+          if (!confirm('Reset the energy counter to 0 kWh?')) return;
+          energyStatusEl.className = 'status';
+          energyStatusEl.textContent = '';
+          resetEnergyBtn.disabled = true;
+          Homey.api('POST', '/reset-energy', {}, function(err) {
+            resetEnergyBtn.disabled = false;
+            if (err) {
+              energyStatusEl.className = 'status error';
+              energyStatusEl.textContent = err.message || String(err);
+              return;
+            }
+            energyStatusEl.textContent = 'Energy counter reset.';
+            loadStatus();
+          });
+        });
+
+        loadStatus();
         Homey.ready();
       }
     </script>

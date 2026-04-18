@@ -27,6 +27,7 @@ const RUNNING_STATES: ReadonlySet<DishwasherUiState> = new Set<DishwasherUiState
 ]);
 
 const STORE_KEY_CUMULATIVE_KWH = 'cumulativeKwh';
+const PODS_LOW_THRESHOLD = 3;
 
 // Cycle mapping for PDT755SYV1FS — derived from SmartHQ app WS observations.
 // 0x321b value → capability ID. 0x3007 byte 2 = cycle_id * 2.
@@ -66,6 +67,13 @@ export default class DishwasherDevice extends Homey.Device {
   private cycleStartKwh = 0;
   private cycleRunning = false;
 
+  // Pods / reminders state
+  private lastPodsRemaining: number | null = null;
+  private reminderActive = false;
+
+  // Suppress triggers during initial seed
+  private seeded = false;
+
   override async onInit(): Promise<void> {
     const id = this.getData().id as string;
     this.log(`DishwasherDevice init: ${id}`);
@@ -77,6 +85,7 @@ export default class DishwasherDevice extends Homey.Device {
       'dishwasher_cycle_selection',
       'dishwasher_temperature',
       'dishwasher_drying',
+      'dishwasher_pods_remaining',
       'button.start',
       'button.cancel',
     ]) {
@@ -138,10 +147,11 @@ export default class DishwasherDevice extends Homey.Device {
     // Seed initial values via bulk ERD listing
     try {
       await this.seedFromRest(client, id);
-      this.setAvailable().catch(() => undefined);
     } catch (err) {
       this.error('Initial REST seed failed:', err);
     }
+    this.seeded = true;
+    this.setAvailable().catch(() => undefined);
   }
 
   private async seedFromRest(
@@ -152,6 +162,23 @@ export default class DishwasherDevice extends Homey.Device {
     for (const { erd, value } of allErds) {
       await this.handleErd({ applianceId, erd, value });
     }
+  }
+
+  // ─── Public state accessors (used by flow conditions) ─────────────────
+
+  isRunning(): boolean {
+    return this.lastCycleState !== null && RUNNING_STATES.has(this.lastCycleState);
+  }
+
+  isDoorOpen(): boolean {
+    return !this.doorClosed;
+  }
+
+  async resetEnergy(): Promise<void> {
+    await this.setCapabilityValue('meter_power', 0);
+    await this.setStoreValue(STORE_KEY_CUMULATIVE_KWH, 0);
+    this.cycleStartKwh = 0;
+    this.log('Energy counter reset');
   }
 
   // ─── ERD handling ────────────────────────────────────────────────────────
@@ -177,8 +204,17 @@ export default class DishwasherDevice extends Homey.Device {
         }
         case DishwasherErd.DoorStatus: {
           const door = parseUint8(event.value) as DoorStatus;
+          const wasClosed = this.doorClosed;
           this.doorClosed = door === DoorStatus.Closed;
-          await this.setCapabilityIfChanged('alarm_contact', door === DoorStatus.Open);
+          const isOpen = door === DoorStatus.Open;
+          await this.setCapabilityIfChanged('alarm_contact', isOpen);
+          if (this.seeded) {
+            if (isOpen && wasClosed) {
+              (this.driver as DishwasherDriver).triggerDoorOpened(this);
+            } else if (!isOpen && !wasClosed) {
+              (this.driver as DishwasherDriver).triggerDoorClosed(this);
+            }
+          }
           break;
         }
         case DishwasherErd.TimeRemaining: {
@@ -217,10 +253,36 @@ export default class DishwasherDevice extends Homey.Device {
           break;
         case DishwasherErd.Error: {
           const error = parseErrorState(event.value);
+          const wasActive = this.hasActiveError;
           this.hasActiveError = error.active;
           await this.setCapabilityIfChanged('alarm_generic', error.active);
           if (error.active) {
             this.log(`Dishwasher reported error id=${error.errorId} (raw=${error.raw})`);
+            if (this.seeded && !wasActive) {
+              (this.driver as DishwasherDriver).triggerError(this);
+            }
+          }
+          break;
+        }
+        case DishwasherErd.PodsRemaining: {
+          const pods = parseUint8(event.value);
+          const prevPods = this.lastPodsRemaining;
+          this.lastPodsRemaining = pods;
+          await this.setCapabilityIfChanged('dishwasher_pods_remaining', pods);
+          if (this.seeded && pods <= PODS_LOW_THRESHOLD) {
+            if (prevPods === null || prevPods > PODS_LOW_THRESHOLD) {
+              (this.driver as DishwasherDriver).triggerPodsLow(this, pods);
+            }
+          }
+          break;
+        }
+        case DishwasherErd.Reminders: {
+          const raw = parseUint8(event.value);
+          const wasActive = this.reminderActive;
+          this.reminderActive = raw !== 0;
+          if (this.seeded && this.reminderActive && !wasActive) {
+            this.log(`Maintenance reminder active (raw=0x${raw.toString(16)})`);
+            (this.driver as DishwasherDriver).triggerMaintenanceReminder(this);
           }
           break;
         }
@@ -365,11 +427,13 @@ export default class DishwasherDevice extends Homey.Device {
 
     if (!wasRunning && isRunning) {
       await this.onCycleStarted();
+      if (this.seeded) {
+        (this.driver as DishwasherDriver).triggerCycleStarted(this);
+      }
     } else if (wasRunning && !isRunning) {
       await this.onCycleStopped(next === 'complete');
-      if (next === 'complete') {
-        const driver = this.driver as DishwasherDriver;
-        driver.triggerCycleFinished(this);
+      if (this.seeded && next === 'complete') {
+        (this.driver as DishwasherDriver).triggerCycleFinished(this);
       }
     }
   }

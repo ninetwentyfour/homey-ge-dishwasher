@@ -1,0 +1,16 @@
+{
+  "id": "dishwasher_door_open",
+  "title": {
+    "en": "Door !{{is|isn't}} open"
+  },
+  "hint": {
+    "en": "Check if the dishwasher door is currently open."
+  },
+  "args": [
+    {
+      "type": "device",
+      "name": "device",
+      "filter": "driver_id=dishwasher"
+    }
+  ]
+}

@@ -17,6 +17,7 @@ const RUNNING_STATES = new Set([
     'sanitizing',
 ]);
 const STORE_KEY_CUMULATIVE_KWH = 'cumulativeKwh';
+const PODS_LOW_THRESHOLD = 3;
 // Cycle mapping for PDT755SYV1FS — derived from SmartHQ app WS observations.
 // 0x321b value → capability ID. 0x3007 byte 2 = cycle_id * 2.
 const CYCLE_MAP = {
@@ -48,6 +49,11 @@ class DishwasherDevice extends homey_1.default.Device {
         this.cycleTotalMinutes = null;
         this.cycleStartKwh = 0;
         this.cycleRunning = false;
+        // Pods / reminders state
+        this.lastPodsRemaining = null;
+        this.reminderActive = false;
+        // Suppress triggers during initial seed
+        this.seeded = false;
     }
     async onInit() {
         const id = this.getData().id;
@@ -59,6 +65,7 @@ class DishwasherDevice extends homey_1.default.Device {
             'dishwasher_cycle_selection',
             'dishwasher_temperature',
             'dishwasher_drying',
+            'dishwasher_pods_remaining',
             'button.start',
             'button.cancel',
         ]) {
@@ -116,17 +123,31 @@ class DishwasherDevice extends homey_1.default.Device {
         // Seed initial values via bulk ERD listing
         try {
             await this.seedFromRest(client, id);
-            this.setAvailable().catch(() => undefined);
         }
         catch (err) {
             this.error('Initial REST seed failed:', err);
         }
+        this.seeded = true;
+        this.setAvailable().catch(() => undefined);
     }
     async seedFromRest(client, applianceId) {
         const allErds = await client.listAllErds(applianceId);
         for (const { erd, value } of allErds) {
             await this.handleErd({ applianceId, erd, value });
         }
+    }
+    // ─── Public state accessors (used by flow conditions) ─────────────────
+    isRunning() {
+        return this.lastCycleState !== null && RUNNING_STATES.has(this.lastCycleState);
+    }
+    isDoorOpen() {
+        return !this.doorClosed;
+    }
+    async resetEnergy() {
+        await this.setCapabilityValue('meter_power', 0);
+        await this.setStoreValue(STORE_KEY_CUMULATIVE_KWH, 0);
+        this.cycleStartKwh = 0;
+        this.log('Energy counter reset');
     }
     // ─── ERD handling ────────────────────────────────────────────────────────
     async handleErd(event) {
@@ -150,8 +171,18 @@ class DishwasherDevice extends homey_1.default.Device {
                 }
                 case DishwasherErd_1.DishwasherErd.DoorStatus: {
                     const door = (0, parsers_1.parseUint8)(event.value);
+                    const wasClosed = this.doorClosed;
                     this.doorClosed = door === values_1.DoorStatus.Closed;
-                    await this.setCapabilityIfChanged('alarm_contact', door === values_1.DoorStatus.Open);
+                    const isOpen = door === values_1.DoorStatus.Open;
+                    await this.setCapabilityIfChanged('alarm_contact', isOpen);
+                    if (this.seeded) {
+                        if (isOpen && wasClosed) {
+                            this.driver.triggerDoorOpened(this);
+                        }
+                        else if (!isOpen && !wasClosed) {
+                            this.driver.triggerDoorClosed(this);
+                        }
+                    }
                     break;
                 }
                 case DishwasherErd_1.DishwasherErd.TimeRemaining: {
@@ -193,10 +224,36 @@ class DishwasherDevice extends homey_1.default.Device {
                     break;
                 case DishwasherErd_1.DishwasherErd.Error: {
                     const error = (0, parsers_1.parseErrorState)(event.value);
+                    const wasActive = this.hasActiveError;
                     this.hasActiveError = error.active;
                     await this.setCapabilityIfChanged('alarm_generic', error.active);
                     if (error.active) {
                         this.log(`Dishwasher reported error id=${error.errorId} (raw=${error.raw})`);
+                        if (this.seeded && !wasActive) {
+                            this.driver.triggerError(this);
+                        }
+                    }
+                    break;
+                }
+                case DishwasherErd_1.DishwasherErd.PodsRemaining: {
+                    const pods = (0, parsers_1.parseUint8)(event.value);
+                    const prevPods = this.lastPodsRemaining;
+                    this.lastPodsRemaining = pods;
+                    await this.setCapabilityIfChanged('dishwasher_pods_remaining', pods);
+                    if (this.seeded && pods <= PODS_LOW_THRESHOLD) {
+                        if (prevPods === null || prevPods > PODS_LOW_THRESHOLD) {
+                            this.driver.triggerPodsLow(this, pods);
+                        }
+                    }
+                    break;
+                }
+                case DishwasherErd_1.DishwasherErd.Reminders: {
+                    const raw = (0, parsers_1.parseUint8)(event.value);
+                    const wasActive = this.reminderActive;
+                    this.reminderActive = raw !== 0;
+                    if (this.seeded && this.reminderActive && !wasActive) {
+                        this.log(`Maintenance reminder active (raw=0x${raw.toString(16)})`);
+                        this.driver.triggerMaintenanceReminder(this);
                     }
                     break;
                 }
@@ -321,12 +378,14 @@ class DishwasherDevice extends homey_1.default.Device {
         const isRunning = RUNNING_STATES.has(next);
         if (!wasRunning && isRunning) {
             await this.onCycleStarted();
+            if (this.seeded) {
+                this.driver.triggerCycleStarted(this);
+            }
         }
         else if (wasRunning && !isRunning) {
             await this.onCycleStopped(next === 'complete');
-            if (next === 'complete') {
-                const driver = this.driver;
-                driver.triggerCycleFinished(this);
+            if (this.seeded && next === 'complete') {
+                this.driver.triggerCycleFinished(this);
             }
         }
     }

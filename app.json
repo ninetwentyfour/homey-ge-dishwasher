@@ -11,7 +11,7 @@
     "en": "GE Dishwasher (SmartHQ)"
   },
   "description": {
-    "en": "Monitor a GE dishwasher via the SmartHQ cloud API."
+    "en": "Monitor and control a GE dishwasher via the SmartHQ cloud API."
   },
   "category": [
     "appliances"
@@ -34,6 +34,14 @@
     "simulateCycle": {
       "method": "POST",
       "path": "/simulate-cycle"
+    },
+    "getStatus": {
+      "method": "GET",
+      "path": "/status"
+    },
+    "resetEnergy": {
+      "method": "POST",
+      "path": "/reset-energy"
     }
   },
   "flow": {
@@ -45,6 +53,145 @@
         },
         "hint": {
           "en": "Fires when the cycle transitions from running to complete."
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=dishwasher"
+          }
+        ]
+      },
+      {
+        "id": "dishwasher_cycle_started",
+        "title": {
+          "en": "Dishwasher cycle started"
+        },
+        "hint": {
+          "en": "Fires when the dishwasher begins a new cycle."
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=dishwasher"
+          }
+        ]
+      },
+      {
+        "id": "dishwasher_door_closed",
+        "title": {
+          "en": "Dishwasher door closed"
+        },
+        "hint": {
+          "en": "Fires when the dishwasher door is closed."
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=dishwasher"
+          }
+        ]
+      },
+      {
+        "id": "dishwasher_door_opened",
+        "title": {
+          "en": "Dishwasher door opened"
+        },
+        "hint": {
+          "en": "Fires when the dishwasher door is opened."
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=dishwasher"
+          }
+        ]
+      },
+      {
+        "id": "dishwasher_error",
+        "title": {
+          "en": "Dishwasher error detected"
+        },
+        "hint": {
+          "en": "Fires when the dishwasher reports an error."
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=dishwasher"
+          }
+        ]
+      },
+      {
+        "id": "dishwasher_maintenance_reminder",
+        "title": {
+          "en": "Maintenance reminder"
+        },
+        "hint": {
+          "en": "Fires when the dishwasher signals a maintenance reminder (clean filter, add rinse aid, etc.)."
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=dishwasher"
+          }
+        ]
+      },
+      {
+        "id": "dishwasher_pods_low",
+        "title": {
+          "en": "Detergent pods running low"
+        },
+        "hint": {
+          "en": "Fires when the detergent pod count drops to 3 or below."
+        },
+        "tokens": [
+          {
+            "name": "pods",
+            "type": "number",
+            "title": {
+              "en": "Pods remaining"
+            }
+          }
+        ],
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=dishwasher"
+          }
+        ]
+      }
+    ],
+    "conditions": [
+      {
+        "id": "dishwasher_door_open",
+        "title": {
+          "en": "Door !{{is|isn't}} open"
+        },
+        "hint": {
+          "en": "Check if the dishwasher door is currently open."
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=dishwasher"
+          }
+        ]
+      },
+      {
+        "id": "dishwasher_is_running",
+        "title": {
+          "en": "Dishwasher !{{is|isn't}} running"
+        },
+        "hint": {
+          "en": "Check if the dishwasher is currently running a cycle."
         },
         "args": [
           {
@@ -166,9 +313,10 @@
         "alarm_generic",
         "measure_power",
         "meter_power",
-        "dishwasher_cycle_selection",
         "dishwasher_temperature",
         "dishwasher_drying",
+        "dishwasher_cycle_selection",
+        "dishwasher_pods_remaining",
         "button.start",
         "button.cancel"
       ],
@@ -423,6 +571,22 @@
       "setable": true,
       "uiComponent": "picker",
       "insights": false
+    },
+    "dishwasher_pods_remaining": {
+      "type": "number",
+      "title": {
+        "en": "Pods remaining"
+      },
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor",
+      "units": {
+        "en": "pods"
+      },
+      "min": 0,
+      "max": 50,
+      "step": 1,
+      "insights": true
     },
     "dishwasher_temperature": {
       "type": "enum",

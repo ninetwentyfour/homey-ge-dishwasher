@@ -1,0 +1,16 @@
+{
+  "id": "dishwasher_cycle_started",
+  "title": {
+    "en": "Dishwasher cycle started"
+  },
+  "hint": {
+    "en": "Fires when the dishwasher begins a new cycle."
+  },
+  "args": [
+    {
+      "type": "device",
+      "name": "device",
+      "filter": "driver_id=dishwasher"
+    }
+  ]
+}

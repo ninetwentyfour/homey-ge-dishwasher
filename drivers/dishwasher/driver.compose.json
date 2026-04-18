@@ -12,9 +12,10 @@
     "alarm_generic",
     "measure_power",
     "meter_power",
-    "dishwasher_cycle_selection",
     "dishwasher_temperature",
     "dishwasher_drying",
+    "dishwasher_cycle_selection",
+    "dishwasher_pods_remaining",
     "button.start",
     "button.cancel"
   ],
